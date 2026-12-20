@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Path fitness quest</title>
+<meta name="claude:search" content="A gamified fitness tracker sample: log push-ups, squats, sit-ups, pull-ups and planks to earn XP for Upper body, Lower body and Core stats. Those stats power a warrior in a small side-scrolling level, where you punch through rockfalls, jump walls and fight a bandit and an ogre boss. Skills fade if you skip days. Similar to a fitness RPG or exercise-powered platformer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#15161b);--card:light-dark(#ffffff,#20222a);--ink:light-dark(#1c1b1f,#efeae0);--mute:light-dark(#6b6660,#a19b91);--red:#c8322b;--red2:light-dark(#a8261f,#e0463e);--xp:#1fa3b5;--line:light-dark(#e3dccf,#33353f);--ok:#2f8f4e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+h1,h2,h3{font-family:Teko,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:34px;letter-spacing:.5px}h2{font-size:32px;margin:4px 0 8px}h3{font-size:24px}
+header{background:var(--red);color:#fff;padding:10px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{flex:1;white-space:nowrap;font-size:30px}
+.chips{display:flex;gap:6px}
+.chip{background:rgba(0,0,0,.25);border-radius:8px;padding:2px 7px;font:600 12px/1.6 Inter,sans-serif;white-space:nowrap}
+main{max-width:620px;margin:0 auto;padding:0 0 16px}
+section{display:none}section.on{display:block}
+/* the game area stays laid out while hidden, so the game never measures itself as 0 size (e.g. when the phone keyboard opens) */
+#v-quest{display:block;height:0;overflow:hidden;visibility:hidden}#v-quest.on{height:auto;overflow:visible;visibility:visible}
+.pad{padding:12px 16px}
+#game{width:100%;aspect-ratio:480/300;background:#22303f;overflow:hidden}
+#game canvas{display:block}
+#msg{background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;font-size:15px;min-height:64px}
+#msg b{color:var(--red2)}
+#msg button{margin-top:6px}
+.ctrl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 16px;user-select:none;-webkit-user-select:none}
+.ctrl button{height:76px;padding:0;font:600 24px/1 Teko,sans-serif;border-radius:14px;border:0;background:var(--card);color:var(--ink);box-shadow:inset 0 -4px 0 var(--line);touch-action:none}
+.ctrl button.act{background:var(--red);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.3)}
+.ctrl button.down{transform:translateY(2px);filter:brightness(1.15)}
+.keys{color:var(--mute);font-size:13px;padding:0 16px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--xp);outline-offset:2px}
+input{font:16px Inter,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.hint{color:var(--mute);font-size:14px;margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.exs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.exs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.set{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin:6px 0}
+.set span{font-weight:700;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center}
+.lv{font:600 52px/0.9 Teko,sans-serif;color:var(--red2);grid-row:span 3;text-align:center;min-width:64px}
+.lv small{display:block;font:600 12px Inter,sans-serif;color:var(--mute)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--xp)}
+.warn{color:var(--red2);font-weight:600;font-size:14px}
+.good{color:var(--ok);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute)}
+.res{border-left:5px solid var(--xp)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;min-height:60px;font:600 21px/1 Teko,sans-serif;white-space:nowrap;color:var(--mute)}
+nav button.on{color:var(--red2);box-shadow:inset 0 4px 0 var(--red2)}
+textarea{width:100%;min-height:80px;font:13px monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+.sync{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Iron Path</h1><div class="chips" id="chips"></div></header>
+<main>
+  <section id="v-setup" class="pad">
+    <h2>Starting test</h2>
+    <p>Before your quest begins, record what you can do right now. Everything in the game scales to these numbers, so a beginner and a bodybuilder level up at the same pace. Best guesses are fine.</p>
+    <div class="card">
+      <label for="b-pushups">Max push-ups in one set</label><input id="b-pushups" type="number" inputmode="numeric" min="1" placeholder="e.g. 20">
+      <label for="b-squats">Max bodyweight squats in one set</label><input id="b-squats" type="number" inputmode="numeric" min="1" placeholder="e.g. 30">
+      <label for="b-plank">Longest plank (seconds)</label><input id="b-plank" type="number" inputmode="numeric" min="1" placeholder="e.g. 60">
+      <label for="b-situps">Max sit-ups in one set</label><input id="b-situps" type="number" inputmode="numeric" min="1" placeholder="e.g. 25">
+      <label for="b-pullups">Max pull-ups in one set</label><input id="b-pullups" type="number" inputmode="numeric" min="0" placeholder="0 is fine">
+      <p class="hint">Push-ups, squats and plank are required. The other two default to sensible numbers if left blank.</p>
+      <p class="warn" id="b-err"></p>
+      <button class="pri" id="b-go">Begin the quest</button>
+    </div>
+  </section>
+
+  <section id="v-quest">
+    <div id="game"></div>
+    <div id="msg"></div>
+    <div class="ctrl">
+      <button data-k="l" aria-label="Move left">&#9664;</button>
+      <button data-k="r" aria-label="Move right">&#9654;</button>
+      <button data-k="jump" class="act">JUMP</button>
+      <button data-k="punch" class="act">PUNCH</button>
+    </div>
+    <p class="keys">On a computer: arrow keys to move, Up or Space to jump, Z or X to punch.</p>
+  </section>
+
+  <section id="v-log" class="pad">
+    <h2>Log a workout</h2>
+    <div id="log-res"></div>
+    <div class="card">
+      <b>Exercise</b>
+      <div class="exs" id="exs"></div>
+      <div id="sets"></div>
+      <div class="row"><button id="add-set">+ Add set</button><button class="pri" id="save-log">Save workout</button></div>
+      <p class="hint">Weight is optional (lbs, for a weighted vest or backpack). It adds bonus XP.</p>
+    </div>
+  </section>
+
+  <section id="v-hero" class="pad">
+    <h2>Your warrior</h2>
+    <div id="stats"></div>
+    <h3>Personal bests</h3>
+    <div class="card" id="bests"></div>
+    <h3>History</h3>
+    <div class="card" id="hist"></div>
+    <h3>Backup</h3>
+    <div class="card">
+      <p class="sync" id="sync">Saved on this device.</p>
+      <div class="row"><button id="copy">Copy my save data</button></div>
+      <label for="restore">Restore from copied save data</label>
+      <textarea id="restore" placeholder="Paste save data here"></textarea>
+      <div class="row"><button id="do-restore">Restore</button></div>
+      <p class="hint" id="bk-msg"></p>
+    </div>
+    <h3>Testing tools</h3>
+    <div class="card">
+      <p class="hint">For trying out the sample. "Skip ahead a day" pretends a day passed with no workouts, so you can see skills fade and obstacles get tougher.</p>
+      <div class="row"><button id="skip">Skip ahead a day</button><button id="reset">Reset everything</button></div>
+      <p class="hint" id="t-msg"></p>
+    </div>
+  </section>
+</main>
+<nav id="nav">
+  <button data-v="quest">Quest</button>
+  <button data-v="log">Log</button>
+  <button data-v="hero">Hero</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>
+{
+/* ---------- Data and rules ---------- */
+const DAY = 864e5, KEY = 'ironpath.v1';
+const EX = {
+  pushups: {name: 'Push-ups', stat: 'upper', unit: 'reps'},
+  pullups: {name: 'Pull-ups', stat: 'upper', unit: 'reps'},
+  squats:  {name: 'Squats',   stat: 'lower', unit: 'reps'},
+  situps:  {name: 'Sit-ups',  stat: 'core',  unit: 'reps'},
+  plank:   {name: 'Plank',    stat: 'core',  unit: 'sec'}
+};
+const STATS = {
+  upper: {name: 'Upper body', short: 'Upper', does: 'Punch power. Breaks rocks and beats enemies.', ex: 'push-ups or pull-ups'},
+  lower: {name: 'Lower body', short: 'Lower', does: 'Jump height. Gets you over walls and cliffs.', ex: 'squats'},
+  core:  {name: 'Core',       short: 'Core',  does: 'Health. Lets you survive longer fights.', ex: 'sit-ups or plank'}
+};
+// The one level in this sample. req = power needed in that stat. Later obstacles need more.
+const OBS = [
+  {t: 'rock', x: 620,  stat: 'upper', req: 2, name: 'Rockfall', hp: 3},
+  {t: 'wall', x: 1150, stat: 'lower', req: 2, name: 'Stone wall'},
+  {t: 'foe',  x: 1700, stat: 'upper', req: 3, name: 'Bandit', hp: 5, dmg: 1, key: 'bandit', spd: 55},
+  {t: 'rock', x: 2250, stat: 'upper', req: 4, name: 'Granite boulder', hp: 5, big: true},
+  {t: 'wall', x: 2800, stat: 'lower', req: 4, name: 'Cliff face', big: true},
+  {t: 'foe',  x: 3450, stat: 'upper', req: 5, name: 'Ogre chief', hp: 10, dmg: 2, key: 'ogre', spd: 38, boss: true}
+];
+const FLAG = 3900, WORLD = 4100;
+
+let S = null;
+const now = () => Date.now() + ((S && S.offset) || 0) * DAY;
+const fresh = () => ({v: 1, created: Date.now(), baseline: null, best: {}, offset: 0, cleared: 0, log: [], savedAt: 0,
+  stats: {upper: {xp: 0, upg: 0, last: null, drained: 0}, lower: {xp: 0, upg: 0, last: null, drained: 0}, core: {xp: 0, upg: 0, last: null, drained: 0}}});
+const num = (x, d = 0) => { x = Number(x); return Number.isFinite(x) ? x : d; };
+function clean(o) { // make loaded/pasted data safe and complete
+  const f = fresh();
+  if (!o || typeof o !== 'object') return f;
+  f.created = num(o.created, f.created); f.offset = num(o.offset); f.cleared = Math.max(0, Math.min(OBS.length, num(o.cleared))); f.savedAt = num(o.savedAt);
+  if (o.baseline) { f.baseline = {}; for (const k in EX) f.baseline[k] = Math.max(1, num(o.baseline[k], 1)); }
+  for (const k in EX) if (o.best && o.best[k] != null) f.best[k] = num(o.best[k]);
+  for (const k in STATS) { const s = (o.stats || {})[k] || {}; f.stats[k] = {xp: num(s.xp), upg: num(s.upg), last: s.last == null ? null : num(s.last), drained: num(s.drained)}; }
+  if (Array.isArray(o.log)) f.log = o.log.filter(w => w && EX[w.ex]).map(w => ({t: num(w.t), ex: w.ex, xp: num(w.xp), pb: !!w.pb,
+    sets: (Array.isArray(w.sets) ? w.sets : []).map(s => ({n: num(s.n), wt: num(s.wt)}))}));
+  return f;
+}
+
+const lvl = xp => { let L = 1; while (50 * L * (L + 1) <= xp) L++; return L; }; // L2 at 100 XP, L3 at 300, L4 at 600, L5 at 1000...
+const lvlStart = L => 50 * (L - 1) * L;
+const idle = k => { const s = S.stats[k]; const last = s.last == null ? S.created : s.last; return Math.max(0, Math.floor((now() - last) / DAY) - 1); }; // 1 free rest day
+const rust = k => Math.floor(idle(k) / 2);               // obstacles +1 tougher per 2 idle days
+const power = k => lvl(S.stats[k].xp) + S.stats[k].upg;  // level + personal-best upgrades
+const reqOf = o => o.req + rust(o.stat);
+const maxHp = () => 3 + power('core');
+
+function decay() { // lose 10% of a stat's XP for each idle day past the free rest day
+  let ch = false;
+  for (const k in S.stats) { const s = S.stats[k], d = idle(k) - s.drained;
+    if (d > 0) { s.xp = Math.round(s.xp * 0.9 ** d); s.drained += d; ch = true; } }
+  if (ch) save();
+}
+
+/* ---------- Saving: this phone first, Claude account as backup ---------- */
+let ref = null, pushT = 0, pushing = false;
+function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.savedAt = Date.now(); writeLocal(); clearTimeout(pushT); pushT = setTimeout(push, 1200); }
+async function push() {
+  if (!ref || !S.baseline) return;
+  if (pushing) { pushT = setTimeout(push, 800); return; }
+  pushing = true;
+  try { await ref.set({json: JSON.stringify(S), savedAt: S.savedAt}); setSync('Saved on this device and backed up to your Claude account.'); }
+  catch (e) { setSync('Saved on this device. Account backup failed just now; it will retry on your next save.'); }
+  pushing = false;
+}
+const setSync = t => { document.getElementById('sync').textContent = t; };
+try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = fresh(); }
+
+(async () => {
+  try {
+    const db = await window.claude?.use?.('db'), u = await window.claude?.use?.('user');
+    if (!db || !u) return;
+    const id = await u.id(); if (!id) return;
+    const r = db.doc('data/users/' + id + '/save');
+    const snap = await Promise.race([r.get(), new Promise((_, no) => setTimeout(() => no('timeout'), 10000))]);
+    if (snap.exists) {
+      const d = snap.data();
+      if (num(d.savedAt) > (S.savedAt || 0)) { S = clean(JSON.parse(d.json)); writeLocal(); decay(); boot(); }
+    }
+    ref = r;
+    const cloudAt = snap.exists ? num(snap.data().savedAt) : 0;
+    if (S.baseline && S.savedAt > cloudAt && (snap.exists || !(snap.metadata && snap.metadata.fromCache))) push();
+    else setSync('Saved on this device and backed up to your Claude account.');
+  } catch (e) { /* stays device-only */ }
+})();
+
+/* ---------- Screens ---------- */
+const $ = id => document.getElementById(id);
+let view = 'quest';
+function show(v) {
+  if (!S.baseline) v = 'setup';
+  view = v;
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('nav').style.display = v === 'setup' ? 'none' : '';
+  decay(); chips();
+  if (v === 'quest') startGame(); else pauseGame();
+  if (v === 'log') renderLog();
+  if (v === 'hero') renderHero();
+  window.scrollTo(0, 0);
+}
+function chips() {
+  $('chips').innerHTML = S.baseline ? Object.keys(STATS).map(k => `<span class="chip">${STATS[k].short} ${power(k)}</span>`).join('') : '';
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+// Starting test
+$('b-go').onclick = () => {
+  const g = k => num($('b-' + k).value, NaN);
+  const p = g('pushups'), q = g('squats'), pl = g('plank');
+  if (!(p > 0 && q > 0 && pl > 0)) { $('b-err').textContent = 'Please fill in push-ups, squats and plank with numbers above 0.'; return; }
+  const su = g('situps'), pu = g('pullups');
+  S.baseline = {pushups: p, squats: q, plank: pl, situps: su > 0 ? su : Math.max(5, Math.round(q * 0.8)), pullups: pu > 0 ? pu : 1};
+  S.best = {...S.baseline}; S.created = now();
+  save(); show('quest');
+};
+
+// Log workout
+let curEx = 'pushups', sets = [{n: '', wt: ''}];
+function renderLog() {
+  $('exs').innerHTML = Object.keys(EX).map(k => `<button data-ex="${k}" class="${k === curEx ? 'sel' : ''}">${EX[k].name}</button>`).join('');
+  $('exs').querySelectorAll('button').forEach(b => b.onclick = () => { curEx = b.dataset.ex; renderLog(); });
+  const u = EX[curEx].unit === 'sec' ? 'Seconds' : 'Reps';
+  $('sets').innerHTML = `<p class="hint">${EX[curEx].name} train <b>${STATS[EX[curEx].stat].name}</b>. Your best: ${S.best[curEx]} ${EX[curEx].unit}.</p>` +
+    sets.map((s, i) => `<div class="set"><span>${i + 1}</span>
+      <input id="s-n-${i}" type="number" inputmode="numeric" min="0" placeholder="${u}" aria-label="Set ${i + 1} ${u}" value="${s.n}">
+      <input id="s-w-${i}" type="number" inputmode="decimal" min="0" placeholder="Weight" aria-label="Set ${i + 1} weight" value="${s.wt}">
+      <button data-del="${i}" aria-label="Remove set ${i + 1}">&times;</button></div>`).join('');
+  sets.forEach((s, i) => { $('s-n-' + i).oninput = e => s.n = e.target.value; $('s-w-' + i).oninput = e => s.wt = e.target.value; });
+  $('sets').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sets.splice(+b.dataset.del, 1); if (!sets.length) sets.push({n: '', wt: ''}); renderLog(); });
+}
+$('add-set').onclick = () => { const last = sets[sets.length - 1]; sets.push({n: last.n, wt: last.wt}); renderLog(); };
+$('save-log').onclick = () => {
+  const done = sets.map(s => ({n: num(s.n), wt: Math.max(0, num(s.wt))})).filter(s => s.n > 0);
+  if (!done.length) { $('log-res').innerHTML = '<div class="card warn">Enter at least one set.</div>'; return; }
+  const ex = EX[curEx], k = ex.stat, st = S.stats[k], before = power(k), base = S.baseline[curEx];
+  let xp = 0;
+  for (const s of done) xp += Math.min(200, s.n / base * 100 * (1 + Math.min(s.wt, 100) / 100)); // a max-effort set ~100 XP
+  xp = Math.round(xp);
+  const top = Math.max(...done.map(s => s.n)), pb = top > S.best[curEx];
+  st.xp += xp; st.last = now(); st.drained = 0;
+  if (pb) { S.best[curEx] = top; st.upg += 1; }
+  S.log.unshift({t: now(), ex: curEx, sets: done, xp, pb});
+  save();
+  const after = power(k);
+  $('log-res').innerHTML = `<div class="card res"><h3>+${xp} ${STATS[k].name} XP</h3>
+    ${pb ? `<p class="good">New personal best: ${top} ${ex.unit}! +1 permanent ${STATS[k].short} upgrade.</p>` : ''}
+    <p>${STATS[k].short} power ${after > before ? `went from ${before} to <b>${after}</b>.` : `is ${after}. ${lvlStart(lvl(st.xp) + 1) - st.xp} XP to the next level.`}</p>
+    <button class="pri" id="go-q">Back to the quest</button></div>`;
+  $('go-q').onclick = () => show('quest');
+  sets = [{n: '', wt: ''}]; chips(); renderLog();
+};
+
+// Hero screen
+const fmtDate = t => new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+function renderHero() {
+  $('stats').innerHTML = Object.keys(STATS).map(k => {
+    const s = S.stats[k], L = lvl(s.xp), a = lvlStart(L), b = lvlStart(L + 1), pct = Math.round((s.xp - a) / (b - a) * 100), id = idle(k), r = rust(k);
+    return `<div class="card stat"><div class="lv">${power(k)}<small>power</small></div>
+      <div><b>${STATS[k].name}</b> <span class="hint">Level ${L} + ${s.upg} best${s.upg === 1 ? '' : 's'}</span></div>
+      <div class="bar" title="${s.xp - a} of ${b - a} XP"><i style="width:${pct}%"></i></div>
+      <div class="hint">${s.xp - a} / ${b - a} XP to level ${L + 1}. ${STATS[k].does}</div>
+      ${id > 0 ? `<div class="warn" style="grid-column:1/-1">${id} idle day${id > 1 ? 's' : ''}: losing 10% XP per day.${r ? ` Obstacles that test ${STATS[k].short} are +${r} tougher.` : ''} Do some ${STATS[k].ex} to stop it.</div>` : ''}
+    </div>`;
+  }).join('');
+  $('bests').innerHTML = `<table><tr><th>Exercise</th><th>Starting test</th><th>Best</th></tr>${Object.keys(EX).map(k =>
+    `<tr><td>${EX[k].name}</td><td>${S.baseline[k]} ${EX[k].unit}</td><td>${S.best[k]} ${EX[k].unit}</td></tr>`).join('')}</table>`;
+  $('hist').innerHTML = S.log.length ? `<table><tr><th>When</th><th>Exercise</th><th>Sets</th><th>XP</th></tr>${S.log.slice(0, 30).map(w =>
+    `<tr><td>${fmtDate(w.t)}</td><td>${EX[w.ex].name}${w.pb ? ' <span class="good">PB</span>' : ''}</td><td>${w.sets.map(s => s.n + (s.wt ? '@' + s.wt : '')).join(', ')}</td><td>${w.xp}</td></tr>`).join('')}</table>`
+    : '<p class="hint">No workouts yet. Log one to power up your warrior.</p>';
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); $('bk-msg').textContent = 'Copied. Paste it into a note or email to yourself to keep it safe.'; } catch (e) { $('restore').value = JSON.stringify(S); $('bk-msg').textContent = 'Copy was blocked, so the data is in the box above. Select it and copy it by hand.'; } };
+$('do-restore').onclick = () => { try { const o = JSON.parse($('restore').value); if (!o.baseline) throw 0; S = clean(o); save(); $('restore').value = ''; $('bk-msg').textContent = 'Restored.'; boot(); } catch (e) { $('bk-msg').textContent = 'That doesn\'t look like Iron Path save data.'; } };
+$('skip').onclick = () => { S.offset += 1; decay(); save(); chips(); renderHero(); $('t-msg').textContent = `Skipped ahead. Pretend time is now ${S.offset} day${S.offset > 1 ? 's' : ''} ahead.`; };
+let resetArm = 0;
+$('reset').onclick = () => {
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('reset').textContent = 'Tap again to erase everything'; return; }
+  S = fresh(); save(); $('reset').textContent = 'Reset everything'; boot();
+};
+
+/* ---------- The game (Phaser) ---------- */
+const inp = {l: false, r: false, jump: false, punch: false};
+document.querySelectorAll('.ctrl button').forEach(b => {
+  const k = b.dataset.k, on = e => { e.preventDefault(); inp[k] = true; b.classList.add('down'); }, off = () => { if (k === 'l' || k === 'r') inp[k] = false; b.classList.remove('down'); };
+  b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, off));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+function say(html, btn) {
+  $('msg').innerHTML = html + (btn ? `<br><button class="pri" id="msg-btn">${btn}</button>` : '');
+  if (btn) $('msg-btn').onclick = () => show('log');
+}
+function nextHint() {
+  const o = OBS[S.cleared];
+  if (!o) return say('<b>Quest complete!</b> You cleared every obstacle in this sample level. More levels come later.');
+  const r = reqOf(o), p = power(o.stat), verb = o.t === 'wall' ? 'to jump it' : o.t === 'rock' ? 'to break it' : 'to hurt it';
+  say(`Next: <b>${o.name}</b>. Needs ${STATS[o.stat].name} ${r} ${verb}${rust(o.stat) ? ` (+${rust(o.stat)} from skipped days)` : ''}. You have ${p}.` +
+    (o.t === 'foe' ? ` Your health is ${maxHp()} (set by Core).` : '') +
+    (p >= r ? ' <span class="good">You\'re strong enough.</span>' : ''));
+}
+
+class Quest extends Phaser.Scene {
+  constructor() { super('q'); }
+  makeTextures() {
+    if (this.textures.exists('hero')) return;
+    const g = this.make.graphics({x: 0, y: 0, add: false});
+    const T = (k, w, h, f) => { g.clear(); f(); g.generateTexture(k, w, h); };
+    T('hero', 30, 40, () => {
+      g.fillStyle(0x3b2a1e); g.fillRect(8, 30, 5, 10); g.fillRect(17, 30, 5, 10);
+      g.fillStyle(0xc8322b); g.fillRect(5, 14, 20, 17); g.fillStyle(0x7a1a16); g.fillRect(5, 26, 20, 3);
+      g.fillStyle(0xe2a97c); g.fillRect(9, 4, 12, 11); g.fillRect(21, 16, 6, 5);
+      g.fillStyle(0xa9b2bc); g.fillRect(8, 1, 14, 6); g.fillRect(8, 6, 3, 6);
+      g.fillStyle(0xc8322b); g.fillRect(12, 0, 6, 2);
+      g.fillStyle(0x111111); g.fillRect(17, 8, 2, 2);
+    });
+    T('fist', 12, 10, () => { g.fillStyle(0xe2a97c); g.fillRoundedRect(0, 0, 12, 10, 3); g.fillStyle(0xffffff, 0.6); g.fillRect(2, 2, 3, 2); });
+    T('ground', 32, 40, () => { g.fillStyle(0x5e4129); g.fillRect(0, 0, 32, 40); g.fillStyle(0x4f8a3a); g.fillRect(0, 0, 32, 7); g.fillStyle(0x3f7030); g.fillRect(0, 7, 32, 2); g.fillStyle(0x4b3420); g.fillRect(6, 18, 4, 3); g.fillRect(20, 28, 5, 3); });
+    T('brick', 32, 16, () => { g.fillStyle(0x9a6a48); g.fillRect(0, 0, 32, 16); g.fillStyle(0x5e3b26); g.fillRect(0, 7, 32, 2); g.fillRect(15, 0, 2, 7); g.fillRect(4, 9, 2, 7); g.fillRect(26, 9, 2, 7); });
+    T('stone', 32, 32, () => { g.fillStyle(0x6b6f78); g.fillRect(0, 0, 32, 32); g.fillStyle(0x585c64); g.fillRect(0, 14, 32, 3); g.fillRect(12, 0, 3, 14); g.fillRect(22, 17, 3, 15); g.fillStyle(0x80858f); g.fillRect(2, 2, 8, 3); });
+    T('rock', 56, 40, () => { g.fillStyle(0x7d7f86); g.fillRoundedRect(0, 2, 56, 38, 12); g.fillStyle(0x9ea1a8); g.fillRoundedRect(8, 6, 22, 9, 4); g.fillStyle(0x5f6168); g.fillRect(30, 20, 14, 3); });
+    T('rockB', 56, 40, () => { g.fillStyle(0x55575e); g.fillRoundedRect(0, 2, 56, 38, 12); g.fillStyle(0x6f7279); g.fillRoundedRect(8, 6, 22, 9, 4); g.fillStyle(0x3e4046); g.fillRect(28, 22, 18, 3); });
+    T('bandit', 30, 40, () => {
+      g.fillStyle(0x2c2233); g.fillRect(8, 30, 5, 10); g.fillRect(17, 30, 5, 10);
+      g.fillStyle(0x5b3c88); g.fillRect(4, 13, 22, 18); g.fillRect(7, 2, 16, 13);
+      g.fillStyle(0xd09a72); g.fillRect(9, 7, 12, 7); g.fillStyle(0x1b1b1b); g.fillRect(9, 7, 12, 3);
+      g.fillStyle(0xffffff); g.fillRect(10, 8, 2, 1); g.fillRect(15, 8, 2, 1);
+      g.fillStyle(0xc0c6cc); g.fillRect(0, 12, 3, 16); g.fillStyle(0x6b4a2e); g.fillRect(0, 26, 3, 5);
+    });
+    T('ogre', 60, 72, () => {
+      g.fillStyle(0x3d4a22); g.fillRect(14, 54, 12, 18); g.fillRect(34, 54, 12, 18);
+      g.fillStyle(0x6f8f3a); g.fillRoundedRect(8, 20, 46, 38, 10); g.fillRoundedRect(16, 2, 28, 24, 8);
+      g.fillStyle(0x7b5a34); g.fillRect(8, 44, 46, 8);
+      g.fillStyle(0xffffff); g.fillRect(19, 19, 3, 5); g.fillRect(36, 19, 3, 5);
+      g.fillStyle(0xd8302a); g.fillRect(20, 10, 4, 3); g.fillRect(34, 10, 4, 3);
+      g.fillStyle(0x5a3b1e); g.fillRoundedRect(0, 14, 10, 40, 4);
+    });
+    T('flag', 40, 90, () => { g.fillStyle(0x3b2a1e); g.fillRect(0, 0, 4, 90); g.fillStyle(0xc8322b); g.fillTriangle(4, 4, 40, 16, 4, 30); });
+    T('chip', 6, 6, () => { g.fillStyle(0x8a8c93); g.fillRect(0, 0, 6, 6); });
+    T('spark', 4, 4, () => { g.fillStyle(0xffe08a); g.fillRect(0, 0, 4, 4); });
+  }
+  create() {
+    this.makeTextures();
+    const GY = 260;
+    this.physics.world.setBounds(0, -400, WORLD, 700);
+    // backdrop
+    const sky = this.add.graphics().setScrollFactor(0);
+    const bands = [0x2b3f5c, 0x34507a, 0x48668f, 0x6f88a8, 0xa9b6c4];
+    bands.forEach((c, i) => { sky.fillStyle(c); sky.fillRect(0, i * 52, 480, 54); });
+    const mt = this.add.graphics().setScrollFactor(0.15);
+    mt.fillStyle(0x2a3550);
+    for (let x = -100; x < WORLD * 0.15 + 600; x += 170) mt.fillTriangle(x, GY, x + 95, 90 + (x * 7 % 60), x + 190, GY);
+    mt.fillStyle(0xdde6f0); for (let x = -100; x < WORLD * 0.15 + 600; x += 170) { const ty = 90 + (x * 7 % 60); mt.fillTriangle(x + 75, ty + 22, x + 95, ty, x + 115, ty + 22); }
+    const hills = this.add.graphics().setScrollFactor(0.45);
+    hills.fillStyle(0x2f4a3a);
+    for (let x = -80; x < WORLD * 0.45 + 600; x += 120) hills.fillCircle(x, GY + 10, 70 + (x * 13 % 30));
+    // ground
+    const ground = this.add.tileSprite(WORLD / 2, GY + 20, WORLD, 40, 'ground');
+    this.physics.add.existing(ground, true);
+    this.solids = [ground];
+    this.add.image(FLAG, GY - 45, 'flag');
+    this.add.text(FLAG - 20, GY - 120, 'END', {fontFamily: 'Teko, sans-serif', fontSize: '22px', color: '#ffffff', stroke: '#000', strokeThickness: 3});
+
+    // obstacles
+    this.obs = OBS.map((o, i) => {
+      const r = reqOf(o), it = {o, i, r, done: i < S.cleared};
+      if (o.t === 'rock') {
+        // a column of stacked rocks that reaches past the top of the screen: you must punch through
+        const n = 8, w = o.big ? 64 : 56;
+        it.parts = [];
+        if (!it.done) for (let k = 0; k < n; k++) it.parts.push(this.add.image(o.x + w / 2 + (k % 2 ? 4 : -2), GY - 20 - k * 34, o.big ? 'rockB' : 'rock').setScale(w / 56, 1));
+        it.body = it.done ? null : this.add.rectangle(o.x + w / 2, GY - 200, w, 400).setVisible(false);
+        if (it.body) { this.physics.add.existing(it.body, true); this.solids.push(it.body); }
+        it.left = o.x; it.hp = o.hp;
+        if (!it.done) it.label = this.add.text(o.x + w / 2, GY - 12, 'U' + r, {fontFamily: 'Teko, sans-serif', fontSize: '20px', color: '#ffe08a', stroke: '#000', strokeThickness: 3}).setOrigin(0.5).setDepth(5);
+      } else if (o.t === 'wall') {
+        const h = 50 + 24 * r - 14; // jump height at power r is 50+24r, so power r just clears it
+        const tex = o.big ? 'stone' : 'brick', w = o.big ? 96 : 40;
+        const ws = this.add.tileSprite(o.x + w / 2, GY - h / 2, w, h, tex);
+        this.physics.add.existing(ws, true); this.solids.push(ws);
+        this.add.text(o.x + w / 2, GY - h - 14, 'L' + r, {fontFamily: 'Teko, sans-serif', fontSize: '20px', color: '#ffe08a', stroke: '#000', strokeThickness: 3}).setOrigin(0.5);
+        it.right = o.x + w; it.left = o.x;
+      } else {
+        it.hp = o.hp; it.home = o.x;
+        if (!it.done) {
+          it.spr = this.physics.add.sprite(o.x, GY - (o.boss ? 36 : 20), o.key).setFlipX(false);
+          it.spr.body.setAllowGravity(false); it.spr.body.setImmovable(true);
+          it.wall = this.add.rectangle(o.x + 40, GY - 200, 10, 400).setVisible(false);
+          this.physics.add.existing(it.wall, true); this.solids.push(it.wall);
+          it.tag = this.add.text(o.x, GY - (o.boss ? 86 : 54), o.name + '  U' + r, {fontFamily: 'Teko, sans-serif', fontSize: '18px', color: '#ffe08a', stroke: '#000', strokeThickness: 3}).setOrigin(0.5);
+          it.bar = this.add.graphics();
+          it.next = 0;
+        }
+      }
+      return it;
+    });
+
+    // hero
+    const cp = S.cleared === 0 ? 80 : (OBS[S.cleared - 1].x + (OBS[S.cleared - 1].big ? 150 : 110));
+    this.hero = this.physics.add.sprite(Math.min(cp, FLAG - 60), GY - 30, 'hero');
+    this.hero.body.setSize(20, 38).setOffset(5, 2);
+    this.hero.setCollideWorldBounds(true);
+    this.physics.world.gravity.y = 1200;
+    this.solids.forEach(s => this.physics.add.collider(this.hero, s));
+    this.obs.filter(it => it.spr).forEach(it => this.physics.add.collider(this.hero, it.spr));
+    this.fist = this.add.image(0, 0, 'fist').setVisible(false).setDepth(6);
+    this.hp = maxHp(); this.inv = 0; this.punchCd = 0; this.face = 1; this.won = S.cleared >= OBS.length; this.dead = false;
+    this.cameras.main.setBounds(0, 0, WORLD, 300).startFollow(this.hero, true, 0.12, 0.12, -60, 0);
+    this.hud = this.add.graphics().setScrollFactor(0).setDepth(10);
+    this.hudT = this.add.text(10, 24, '', {fontFamily: 'Teko, sans-serif', fontSize: '18px', color: '#fff', stroke: '#000', strokeThickness: 3}).setScrollFactor(0).setDepth(10);
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT');
+    ['UP', 'SPACE', 'W'].forEach(k => this.input.keyboard.on('keydown-' + k, () => inp.jump = true));
+    ['Z', 'X'].forEach(k => this.input.keyboard.on('keydown-' + k, () => inp.punch = true));
+    this.chips = this.add.particles(0, 0, 'chip', {speed: {min: 80, max: 260}, angle: {min: 200, max: 340}, gravityY: 700, lifespan: 900, quantity: 14, emitting: false});
+    this.sparks = this.add.particles(0, 0, 'spark', {speed: {min: 60, max: 180}, lifespan: 300, quantity: 6, emitting: false});
+    nextHint();
+  }
+  float(x, y, s, c = '#ffffff') {
+    const t = this.add.text(x, y, s, {fontFamily: 'Teko, sans-serif', fontSize: '22px', color: c, stroke: '#000', strokeThickness: 4}).setOrigin(0.5).setDepth(8);
+    this.tweens.add({targets: t, y: y - 36, alpha: 0, duration: 900, onComplete: () => t.destroy()});
+  }
+  clear(it) {
+    it.done = true;
+    if (S.cleared < it.i + 1) { S.cleared = it.i + 1; save(); }
+    this.float(this.hero.x, this.hero.y - 40, it.o.t === 'foe' ? 'VICTORY' : 'CLEARED', '#8ef0a0');
+    if (S.cleared >= OBS.length) say('<b>Ogre chief defeated!</b> Walk to the flag to finish the level.'); else nextHint();
+  }
+  blocked(it, have) {
+    this.float(this.hero.x + 30 * this.face, this.hero.y - 30, it.o.t === 'wall' ? 'TOO HIGH' : 'CLANG', '#ffb3a8');
+    this.cameras.main.shake(120, 0.006);
+    const st = STATS[it.o.stat];
+    say(`<b>${it.o.name}</b> needs ${st.name} ${it.r}. You have ${have}. Do some ${st.ex} to power up.`, 'Log a workout');
+  }
+  doPunch() {
+    if (this.punchCd > this.time.now || this.dead) return;
+    this.punchCd = this.time.now + 320;
+    const h = this.hero, f = this.fist;
+    f.setPosition(h.x + 20 * this.face, h.y - 2).setFlipX(this.face < 0).setVisible(true);
+    this.tweens.add({targets: f, x: h.x + 32 * this.face, duration: 80, yoyo: true, onComplete: () => f.setVisible(false)});
+    const P = power('upper');
+    for (const it of this.obs) {
+      if (it.done) continue;
+      if (it.o.t === 'rock' && this.face > 0 && it.left - h.x > 0 && it.left - h.x < 40) {
+        if (P < it.r) return this.blocked(it, P);
+        it.hp -= 1; this.sparks.explode(6, it.left, h.y);
+        this.cameras.main.shake(80, 0.004);
+        it.parts.forEach(p => this.tweens.add({targets: p, x: p.x + 3, duration: 40, yoyo: true}));
+        if (it.hp <= 0) {
+          this.chips.explode(30, it.left + 28, h.y - 10);
+          it.parts.forEach((p, k) => this.tweens.add({targets: p, y: p.y + 40, alpha: 0, angle: 30 - k * 9, duration: 350, delay: k * 30, onComplete: () => p.destroy()}));
+          it.body.destroy(); it.label?.destroy();
+          this.clear(it);
+        } else this.float(it.left, h.y - 30, `${it.hp} more`, '#ffe08a');
+        return;
+      }
+      if (it.o.t === 'foe' && it.spr) {
+        const dx = it.spr.x - h.x;
+        if (Math.abs(dx) < 52 && Math.sign(dx) === this.face) {
+          if (P < it.r) return this.blocked(it, P);
+          const dmg = 1 + Math.floor((P - it.r) / 2);
+          it.hp -= dmg; it.spr.setTintFill(0xffffff); this.time.delayedCall(80, () => it.spr && it.spr.clearTint());
+          it.spr.x = Math.min(it.home, it.spr.x + 8 * this.face);
+          this.sparks.explode(6, it.spr.x - 10, h.y);
+          if (it.hp <= 0) {
+            const s = it.spr; it.spr = null; it.bar.clear(); it.tag.destroy(); it.wall.destroy();
+            this.tweens.add({targets: s, angle: 90, alpha: 0, y: s.y + 10, duration: 500, onComplete: () => s.destroy()});
+            this.clear(it);
+          }
+          return;
+        }
+      }
+    }
+  }
+  hurt(dmg, from) {
+    if (this.inv > this.time.now || this.dead) return;
+    this.hp -= dmg; this.inv = this.time.now + 700;
+    this.hero.setTint(0xff6060); this.time.delayedCall(200, () => this.hero.clearTint());
+    this.hero.setVelocity(from < this.hero.x ? 220 : -220, -260);
+    this.cameras.main.shake(120, 0.008);
+    if (this.hp <= 0) {
+      this.dead = true;
+      say(`<b>You were knocked out.</b> Your health is ${maxHp()}, set by Core. Train Core (sit-ups, plank) for more health, or Upper body to hit harder.`, 'Log a workout');
+      this.cameras.main.fadeOut(700);
+      this.time.delayedCall(900, () => { this.scene.restart(); });
+    }
+  }
+  update(time) {
+    const h = this.hero, k = this.keys, b = h.body;
+    if (this.dead) return;
+    const L = inp.l || k.LEFT.isDown, R = inp.r || k.RIGHT.isDown;
+    const onGround = b.blocked.down || b.touching.down;
+    if (this.inv < time || onGround) h.setVelocityX(L ? -165 : R ? 165 : 0);
+    if (L) this.face = -1; if (R) this.face = 1;
+    h.setFlipX(this.face < 0);
+    if (inp.jump && onGround) {
+      const H = 50 + 24 * power('lower');
+      h.setVelocityY(-Math.sqrt(2 * 1200 * H));
+    }
+    inp.jump = false;
+    if (inp.punch) this.doPunch();
+    inp.punch = false;
+
+    for (const it of this.obs) {
+      if (it.done) continue;
+      if (it.o.t === 'wall') {
+        if (h.x > it.right + 6 && onGround) this.clear(it);
+        else if (onGround && it.left - h.x > 0 && it.left - h.x < 24 && R && !this.wallMsg) { this.wallMsg = time; this.blocked(it, power('lower')); }
+        if (this.wallMsg && time - this.wallMsg > 2500) this.wallMsg = 0;
+      }
+      if (it.o.t === 'foe' && it.spr) {
+        const s = it.spr, dx = h.x - s.x;
+        s.setFlipX(dx > 0);
+        if (Math.abs(dx) < 260) {
+          if (Math.abs(dx) > 38) s.x += Math.sign(dx) * it.o.spd * this.game.loop.delta / 1000;
+          s.x = Math.min(it.home, s.x);
+          if (Math.abs(dx) < 48 && time > it.next && !it.wind) {
+            it.wind = true; s.setTint(0xff4040);
+            this.time.delayedCall(420, () => {
+              it.wind = false; if (!it.spr) return; s.clearTint();
+              if (Math.abs(h.x - s.x) < 54) this.hurt(it.o.dmg, s.x);
+              it.next = this.time.now + (it.o.boss ? 1100 : 1300);
+            });
+          }
+        }
+        s.body.updateFromGameObject();
+        it.tag.setPosition(s.x, s.y - (it.o.boss ? 50 : 34));
+        it.bar.clear(); it.bar.fillStyle(0x000000, 0.6).fillRect(s.x - 20, s.y - (it.o.boss ? 44 : 28), 40, 5);
+        it.bar.fillStyle(0xd8302a).fillRect(s.x - 20, s.y - (it.o.boss ? 44 : 28), 40 * Math.max(0, it.hp) / it.o.hp, 5);
+      }
+    }
+    if (!this.won && S.cleared >= OBS.length && h.x > FLAG - 10) {
+      this.won = true; this.float(h.x, h.y - 50, 'LEVEL COMPLETE', '#ffe08a');
+      say('<b>Quest complete!</b> You cleared every obstacle in this sample level. More levels come later.');
+    }
+    if (h.y > 400) this.hurt(99, h.x);
+    // HUD: health
+    const m = maxHp();
+    this.hud.clear(); this.hud.fillStyle(0x000000, 0.5).fillRect(8, 8, 104, 14);
+    this.hud.fillStyle(0xd8302a).fillRect(10, 10, 100 * Math.max(0, this.hp) / m, 10);
+    this.hudT.setText(`HP ${Math.max(0, this.hp)}/${m}   Upper ${power('upper')}  Lower ${power('lower')}  Core ${power('core')}`);
+  }
+}
+
+let game = null;
+function startGame() {
+  if (!window.Phaser) { say('The game engine didn\'t load. Check your internet connection and reload the page.'); return; }
+  if (!game) {
+    game = new Phaser.Game({type: Phaser.AUTO, parent: 'game', width: 480, height: 300, pixelArt: true, backgroundColor: '#22303f',
+      physics: {default: 'arcade', arcade: {gravity: {y: 1200}}}, scale: {mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY}, scene: [Quest]});
+  } else {
+    game.scale.refresh();
+    requestAnimationFrame(() => game.scale.refresh());
+    const sc = game.scene.getScene('q');
+    if (sc) { game.scene.resume('q'); sc.scene.restart(); }
+  }
+}
+function pauseGame() { if (game && game.scene.getScene('q')) game.scene.pause('q'); }
+
+function boot() { decay(); show(S.baseline ? 'quest' : 'setup'); }
+boot();
+}
+</script>
+</body>
+</html>

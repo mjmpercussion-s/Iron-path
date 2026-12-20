@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Path wilds</title>
+<meta name="claude:search" content="A gamified fitness tracker sample with an open map: log push-ups, squats, sit-ups, pull-ups and planks to grow Upper body, Lower body and Core stats. A warrior walks a top-down overworld with a camp, forests, rivers and a keep, choosing which boulders to smash, ledges to leap, bridges to cross and monsters to fight. Skills fade if you skip days. Similar to an exercise-powered top-down RPG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#15161b);--card:light-dark(#ffffff,#20222a);--ink:light-dark(#1c1b1f,#efeae0);--mute:light-dark(#6b6660,#a19b91);--red:#c8322b;--red2:light-dark(#a8261f,#e0463e);--xp:#1fa3b5;--line:light-dark(#e3dccf,#33353f);--ok:light-dark(#2f8f4e,#5cc47c);--u:#d9483f;--l:#2f7fd0;--c:#c9930f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+h1,h2,h3{font-family:Teko,Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:34px;letter-spacing:.5px}h2{font-size:32px;margin:4px 0 8px}h3{font-size:24px}
+header{background:var(--red);color:#fff;padding:10px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{flex:1 0 auto;white-space:nowrap;font-size:30px}
+.chips{display:flex;gap:6px}
+.chip{background:rgba(0,0,0,.25);border-radius:8px;padding:2px 7px;font:600 12px/1.6 Inter,sans-serif;white-space:nowrap}
+main{max-width:620px;margin:0 auto;padding:0 0 16px}
+section{display:none}section.on{display:block}
+/* the game area stays laid out while hidden, so the game never measures itself as 0 size (e.g. when the phone keyboard opens) */
+#v-quest{display:block;height:0;overflow:hidden;visibility:hidden}#v-quest.on{height:auto;overflow:visible;visibility:visible}
+.pad{padding:12px 16px}
+#gwrap{position:relative;width:100%;max-width:calc(70vh * 360 / 440);margin:0 auto}
+#game{width:100%;aspect-ratio:360/440;background:#2f6b2c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#game canvas{display:block}
+#hud{position:absolute;left:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#hud span{background:rgba(20,20,24,.72);color:#fff;border-radius:8px;padding:2px 8px;font:600 18px/1.4 Teko,sans-serif;white-space:nowrap}
+#mapbtn{position:absolute;right:8px;top:8px;background:rgba(20,20,24,.78);color:#fff;border:0;font:600 20px/1 Teko,sans-serif;padding:8px 14px}
+#fight{position:absolute;left:8px;right:8px;bottom:8px;display:none;background:rgba(20,20,24,.82);color:#fff;border-radius:12px;padding:8px 10px;font:600 17px/1.3 Teko,sans-serif}
+#fight.on{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}
+#fight .hb{height:9px;background:#444;border-radius:5px;overflow:hidden}#fight .hb i{display:block;height:100%;transition:width .15s}
+#msg{background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;font-size:15px;min-height:64px}
+#msg b{color:var(--red2)}
+#msg button{margin-top:6px}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--xp);outline-offset:2px}
+input{font:16px Inter,sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.hint{color:var(--mute);font-size:14px;margin:2px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.exs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.exs button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.set{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin:6px 0}
+.set span{font-weight:700;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center}
+.lv{font:600 52px/0.9 Teko,sans-serif;color:var(--red2);grid-row:span 3;text-align:center;min-width:64px}
+.lv small{display:block;font:600 12px Inter,sans-serif;color:var(--mute)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--xp)}
+.warn{color:var(--red2);font-weight:600;font-size:14px}
+.good{color:var(--ok);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute)}
+.res{border-left:5px solid var(--xp)}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt:last-child{border-bottom:0}
+.tag{font:600 18px/1 Teko,sans-serif;color:#fff;border-radius:7px;padding:5px 7px 3px;text-align:center;min-width:46px}
+.tag.upper{background:var(--u)}.tag.lower{background:var(--l)}.tag.core{background:var(--c)}.tag.gate{background:#555}
+.opt small{display:block;color:var(--mute);font-size:13px}
+.st{font-size:14px;font-weight:700;text-align:right}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;background:none;min-height:60px;font:600 21px/1 Teko,sans-serif;white-space:nowrap;color:var(--mute)}
+nav button.on{color:var(--red2);box-shadow:inset 0 4px 0 var(--red2)}
+textarea{width:100%;min-height:80px;font:13px monospace;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+.sync{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Iron Path: Wilds</h1><div class="chips" id="chips"></div></header>
+<main>
+  <section id="v-setup" class="pad">
+    <h2>Starting test</h2>
+    <p>Before you set out, record what you can do right now. Everything in the game scales to these numbers, so a beginner and a bodybuilder level up at the same pace. Best guesses are fine.</p>
+    <div class="card">
+      <label for="b-pushups">Max push-ups in one set</label><input id="b-pushups" type="number" inputmode="numeric" min="1" placeholder="e.g. 20">
+      <label for="b-squats">Max bodyweight squats in one set</label><input id="b-squats" type="number" inputmode="numeric" min="1" placeholder="e.g. 30">
+      <label for="b-plank">Longest plank (seconds)</label><input id="b-plank" type="number" inputmode="numeric" min="1" placeholder="e.g. 60">
+      <label for="b-situps">Max sit-ups in one set</label><input id="b-situps" type="number" inputmode="numeric" min="1" placeholder="e.g. 25">
+      <label for="b-pullups">Max pull-ups in one set</label><input id="b-pullups" type="number" inputmode="numeric" min="0" placeholder="0 is fine">
+      <p class="hint">Push-ups, squats and plank are required. The other two default to sensible numbers if left blank.</p>
+      <p class="warn" id="b-err"></p>
+      <button class="pri" id="b-go">Set out</button>
+    </div>
+  </section>
+
+  <section id="v-quest">
+    <div id="gwrap">
+      <div id="game"></div>
+      <div id="hud"></div>
+      <button id="mapbtn" aria-label="Show the whole map">Map</button>
+      <div id="fight"></div>
+    </div>
+    <div id="msg"></div>
+    <div class="pad"><div class="card" id="paths"></div></div>
+  </section>
+
+  <section id="v-log" class="pad">
+    <h2>Log a workout</h2>
+    <div id="log-res"></div>
+    <div class="card">
+      <b>Exercise</b>
+      <div class="exs" id="exs"></div>
+      <div id="sets"></div>
+      <div class="row"><button id="add-set">+ Add set</button><button class="pri" id="save-log">Save workout</button></div>
+      <p class="hint">Weight is optional (lbs, for a weighted vest or backpack). It adds bonus XP.</p>
+    </div>
+  </section>
+
+  <section id="v-hero" class="pad">
+    <h2>Your warrior</h2>
+    <div id="stats"></div>
+    <h3>Personal bests</h3>
+    <div class="card" id="bests"></div>
+    <h3>History</h3>
+    <div class="card" id="hist"></div>
+    <h3>Backup</h3>
+    <div class="card">
+      <p class="sync" id="sync">Saved on this device.</p>
+      <div class="row"><button id="copy">Copy my save data</button></div>
+      <label for="restore">Restore from copied save data</label>
+      <textarea id="restore" placeholder="Paste save data here (save data from the first Iron Path sample works too)"></textarea>
+      <div class="row"><button id="do-restore">Restore</button></div>
+      <p class="hint" id="bk-msg"></p>
+    </div>
+    <h3>Testing tools</h3>
+    <div class="card">
+      <p class="hint">For trying out the sample. "Skip ahead a day" pretends a day passed with no workouts, so you can see skills fade and obstacles get tougher. "Free boost" adds 100 XP to every stat without a workout, so you can explore the map faster.</p>
+      <div class="row"><button id="skip">Skip ahead a day</button><button id="boost">Free boost</button><button id="reset">Reset everything</button></div>
+      <p class="hint" id="t-msg"></p>
+    </div>
+  </section>
+</main>
+<nav id="nav">
+  <button data-v="quest">Quest</button>
+  <button data-v="log">Log</button>
+  <button data-v="hero">Hero</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<script>
+{
+/* ---------- Data and rules (same tracker rules as the first Iron Path sample) ---------- */
+const DAY = 864e5, KEY = 'ironpath.wilds.v1';
+const EX = {
+  pushups: {name: 'Push-ups', stat: 'upper', unit: 'reps'},
+  pullups: {name: 'Pull-ups', stat: 'upper', unit: 'reps'},
+  squats:  {name: 'Squats',   stat: 'lower', unit: 'reps'},
+  situps:  {name: 'Sit-ups',  stat: 'core',  unit: 'reps'},
+  plank:   {name: 'Plank',    stat: 'core',  unit: 'sec'}
+};
+const STATS = {
+  upper: {name: 'Upper body', short: 'Upper', ch: 'U', does: 'Strength. Smashes boulders and hurts monsters.', ex: 'push-ups or pull-ups'},
+  lower: {name: 'Lower body', short: 'Lower', ch: 'L', does: 'Leg power. Leaps logs, ledges and chasms.', ex: 'squats'},
+  core:  {name: 'Core',       short: 'Core',  ch: 'C', does: 'Balance and stamina. Crosses bridges, rapids and mud, and gives health in fights.', ex: 'sit-ups or plank'}
+};
+
+/* ---------- The world map (tiles are 32 px; the map is 48 x 48 tiles) ---------- */
+const TS = 32, MW = 48, WPX = MW * TS;
+const ROOMS = {
+  camp:   {r: [18, 37, 29, 45], name: 'Camp'},
+  w1:     {r: [4, 36, 13, 44],  name: 'Western woods'},
+  w2:     {r: [3, 21, 13, 30],  name: 'Wolf hollow'},
+  w3:     {r: [3, 5, 12, 14],   name: 'Troll den'},
+  e1:     {r: [34, 36, 43, 44], name: 'Eastern fields'},
+  e2:     {r: [34, 21, 44, 30], name: 'Highlands'},
+  e3:     {r: [35, 5, 44, 14],  name: 'Great chasm'},
+  n1:     {r: [19, 23, 28, 31], name: 'River crossing'},
+  n2:     {r: [19, 12, 28, 18], name: 'Golem ruins'},
+  castle: {r: [17, 1, 30, 8],   name: "Warlord's keep"}
+};
+// kind: smash (Upper), leap (Lower), cross (Core), foe (fight: Upper to hurt it, Core for health), gate (needs 3 shards)
+// Gates sit in a 2-tile-wide corridor between rooms a and b; t = top-left tile, c = corridor tiles, dir h = corridor runs left-right.
+const OBS = [
+  {id: 'dummy', kind: 'foe',   name: 'Training dummy',  stat: 'upper', req: 1, room: 'camp', at: [21, 39], hp: 3,  dmg: 0, key: 'dummy'},
+  {id: 'g1',    kind: 'smash', name: 'Boulder',         stat: 'upper', req: 2, a: 'camp', b: 'w1', t: [15, 40], c: [14, 40, 17, 41], dir: 'h', key: 'boulder'},
+  {id: 'g2',    kind: 'leap',  name: 'Fallen tree',     stat: 'lower', req: 2, a: 'camp', b: 'e1', t: [31, 40], c: [30, 40, 33, 41], dir: 'h', key: 'log'},
+  {id: 'g3',    kind: 'cross', name: 'Broken bridge',   stat: 'core',  req: 2, a: 'camp', b: 'n1', t: [23, 33], c: [23, 32, 24, 36], dir: 'v', key: 'bridge', water: true},
+  {id: 'g4',    kind: 'foe',   name: 'Grey wolf',       stat: 'upper', req: 3, a: 'w1', b: 'w2', t: [8, 32], c: [8, 31, 9, 35], dir: 'v', hp: 5, dmg: 1, key: 'wolf'},
+  {id: 'g6',    kind: 'leap',  name: 'Rocky ledge',     stat: 'lower', req: 3, a: 'e1', b: 'e2', t: [38, 32], c: [38, 31, 39, 35], dir: 'v', key: 'ledge'},
+  {id: 'g8',    kind: 'smash', name: 'Thorn wall',      stat: 'upper', req: 3, a: 'w2', b: 'n1', t: [15, 26], c: [14, 26, 18, 27], dir: 'h', key: 'thorns'},
+  {id: 'g9',    kind: 'cross', name: 'Rapids',          stat: 'core',  req: 3, a: 'e2', b: 'n1', t: [31, 26], c: [29, 26, 33, 27], dir: 'h', key: 'rapids', water: true},
+  {id: 'g10',   kind: 'cross', name: 'Mud bog',         stat: 'core',  req: 4, a: 'n1', b: 'n2', t: [23, 20], c: [23, 19, 24, 22], dir: 'v', key: 'bog'},
+  {id: 'g5',    kind: 'leap',  name: 'Steep cliff',     stat: 'lower', req: 4, a: 'w2', b: 'w3', t: [7, 17], c: [7, 15, 8, 20], dir: 'v', key: 'cliff'},
+  {id: 'g7',    kind: 'smash', name: 'Granite boulder', stat: 'upper', req: 4, a: 'e2', b: 'e3', t: [39, 17], c: [39, 15, 40, 20], dir: 'v', key: 'granite'},
+  {id: 'troll', kind: 'foe',   name: 'Troll chief',     stat: 'upper', req: 5, room: 'w3', at: [7, 9], hp: 10, dmg: 2, key: 'troll', shard: 'Shard of Might', sc: 0xe0463e},
+  {id: 'chasm', kind: 'leap',  name: 'Great chasm',     stat: 'lower', req: 5, room: 'e3', at: [39, 9], key: 'chasm', shard: 'Shard of Speed', sc: 0x3c8fe0},
+  {id: 'golem', kind: 'foe',   name: 'Stone golem',     stat: 'upper', req: 4, room: 'n2', at: [23, 14], hp: 12, dmg: 3, key: 'golem', shard: 'Shard of Endurance', sc: 0xf0b429},
+  {id: 'gate',  kind: 'gate',  name: 'Sealed gate',     stat: null,    req: 3, a: 'n2', b: 'castle', t: [23, 9], c: [23, 9, 24, 11], dir: 'v', key: 'gate'},
+  {id: 'boss',  kind: 'foe',   name: 'The Warlord',     stat: 'upper', req: 6, room: 'castle', at: [23, 3], hp: 20, dmg: 2, key: 'warlord', boss: true}
+];
+const OB = Object.fromEntries(OBS.map(o => [o.id, o]));
+const SHARDS = OBS.filter(o => o.shard);
+const CAMP = {x: 24 * TS, y: 42 * TS};
+
+let S = null;
+const now = () => Date.now() + ((S && S.offset) || 0) * DAY;
+const fresh = () => ({v: 1, created: Date.now(), baseline: null, best: {}, offset: 0, done: [], pos: null, log: [], savedAt: 0,
+  stats: {upper: {xp: 0, upg: 0, last: null, drained: 0}, lower: {xp: 0, upg: 0, last: null, drained: 0}, core: {xp: 0, upg: 0, last: null, drained: 0}}});
+const num = (x, d = 0) => { x = Number(x); return Number.isFinite(x) ? x : d; };
+function clean(o) { // make loaded/pasted data safe and complete
+  const f = fresh();
+  if (!o || typeof o !== 'object') return f;
+  f.created = num(o.created, f.created); f.offset = num(o.offset); f.savedAt = num(o.savedAt);
+  if (Array.isArray(o.done)) f.done = [...new Set(o.done.filter(id => OB[id]))];
+  if (o.pos && Number.isFinite(+o.pos.x) && Number.isFinite(+o.pos.y)) f.pos = {x: Math.max(0, Math.min(WPX, +o.pos.x)), y: Math.max(0, Math.min(WPX, +o.pos.y))};
+  if (o.baseline) { f.baseline = {}; for (const k in EX) f.baseline[k] = Math.max(1, num(o.baseline[k], 1)); }
+  for (const k in EX) if (o.best && o.best[k] != null) f.best[k] = num(o.best[k]);
+  if (f.baseline) for (const k in EX) if (f.best[k] == null) f.best[k] = f.baseline[k];
+  for (const k in STATS) { const s = (o.stats || {})[k] || {}; f.stats[k] = {xp: num(s.xp), upg: num(s.upg), last: s.last == null ? null : num(s.last), drained: num(s.drained)}; }
+  if (Array.isArray(o.log)) f.log = o.log.filter(w => w && EX[w.ex]).map(w => ({t: num(w.t), ex: w.ex, xp: num(w.xp), pb: !!w.pb,
+    sets: (Array.isArray(w.sets) ? w.sets : []).map(s => ({n: num(s.n), wt: num(s.wt)}))}));
+  return f;
+}
+
+const lvl = xp => { let L = 1; while (50 * L * (L + 1) <= xp) L++; return L; }; // L2 at 100 XP, L3 at 300, L4 at 600, L5 at 1000...
+const lvlStart = L => 50 * (L - 1) * L;
+const idle = k => { const s = S.stats[k]; const last = s.last == null ? S.created : s.last; return Math.max(0, Math.floor((now() - last) / DAY) - 1); }; // 1 free rest day
+const rust = k => Math.floor(idle(k) / 2);               // obstacles +1 tougher per 2 idle days
+const power = k => lvl(S.stats[k].xp) + S.stats[k].upg;  // level + personal-best upgrades
+const reqOf = o => o.kind === 'gate' ? 3 : o.req + rust(o.stat);
+const maxHp = () => 4 + 2 * power('core');
+const isDone = id => S.done.includes(id);
+const shardCount = () => SHARDS.filter(o => isDone(o.id)).length;
+
+// Fights play out the same way every time, so the game can tell you in advance whether you'd win.
+function simFight(o) {
+  const P = power('upper'), r = reqOf(o), hit = 1 + Math.floor((P - r) / 2);
+  let hp = maxHp(), fhp = o.hp; const ev = [];
+  let th = 550, tf = 900;
+  while (hp > 0 && fhp > 0 && ev.length < 200) {
+    if (th <= tf || o.dmg === 0) { fhp = Math.max(0, fhp - hit); ev.push({t: th, me: true, d: hit, hp, fhp}); th += 550; }
+    else { hp = Math.max(0, hp - o.dmg); ev.push({t: tf, me: false, d: o.dmg, hp, fhp}); tf += 1400; }
+  }
+  return {win: fhp <= 0, ev, start: maxHp()};
+}
+// Can you clear it right now? {ok, why}
+function check(o) {
+  if (o.kind === 'gate') { const n = shardCount(); return n >= 3 ? {ok: true} : {ok: false, why: `Needs all 3 shards. You have ${n}.`}; }
+  const P = power(o.stat), r = reqOf(o), st = STATS[o.stat];
+  if (P < r) return {ok: false, why: `Needs ${st.name} ${r}${rust(o.stat) ? ` (+${rust(o.stat)} from skipped days)` : ''}. You have ${P}.`, short: `Need ${st.short} +${r - P}`};
+  if (o.kind === 'foe' && !simFight(o).win) return {ok: false, why: `You can hurt it, but you'd be knocked out first. Your health is ${maxHp()}. Train Core for more health, or Upper body to hit harder.`, short: 'Need more health'};
+  return {ok: true};
+}
+const verb = o => ({smash: 'smash it', leap: 'leap it', cross: 'cross it', foe: 'hurt it', gate: 'open it'})[o.kind];
+
+function decay() { // lose 10% of a stat's XP for each idle day past the free rest day
+  let ch = false;
+  for (const k in S.stats) { const s = S.stats[k], d = idle(k) - s.drained;
+    if (d > 0) { s.xp = Math.round(s.xp * 0.9 ** d); s.drained += d; ch = true; } }
+  if (ch) save();
+}
+
+/* ---------- Saving: this phone first, Claude account as backup ---------- */
+let ref = null, pushT = 0, pushing = false;
+function writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.savedAt = Date.now(); writeLocal(); clearTimeout(pushT); pushT = setTimeout(push, 1200); }
+async function push() {
+  if (!ref || !S.baseline) return;
+  if (pushing) { pushT = setTimeout(push, 800); return; }
+  pushing = true;
+  try { await ref.set({json: JSON.stringify(S), savedAt: S.savedAt}); setSync('Saved on this device and backed up to your Claude account.'); }
+  catch (e) { setSync('Saved on this device. Account backup failed just now; it will retry on your next save.'); }
+  pushing = false;
+}
+const setSync = t => { document.getElementById('sync').textContent = t; };
+try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = fresh(); }
+
+(async () => {
+  try {
+    const db = await window.claude?.use?.('db'), u = await window.claude?.use?.('user');
+    if (!db || !u) return;
+    const id = await u.id(); if (!id) return;
+    const r = db.doc('data/users/' + id + '/save');
+    const snap = await Promise.race([r.get(), new Promise((_, no) => setTimeout(() => no('timeout'), 10000))]);
+    if (snap.exists) {
+      const d = snap.data();
+      if (num(d.savedAt) > (S.savedAt || 0)) { S = clean(JSON.parse(d.json)); writeLocal(); decay(); boot(); }
+    }
+    ref = r;
+    const cloudAt = snap.exists ? num(snap.data().savedAt) : 0;
+    if (S.baseline && S.savedAt > cloudAt && (snap.exists || !(snap.metadata && snap.metadata.fromCache))) push();
+    else setSync('Saved on this device and backed up to your Claude account.');
+  } catch (e) { /* stays device-only */ }
+})();
+
+/* ---------- Screens ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+let view = 'quest';
+function show(v) {
+  if (!S.baseline) v = 'setup';
+  if (view === 'quest' && v !== 'quest') storePos();
+  view = v;
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('nav').style.display = v === 'setup' ? 'none' : '';
+  decay(); chips();
+  if (v === 'quest') { startGame(); renderPaths(); hud(); } else pauseGame();
+  if (v === 'log') renderLog();
+  if (v === 'hero') renderHero();
+  window.scrollTo(0, 0);
+}
+function chips() {
+  $('chips').innerHTML = S.baseline ? Object.keys(STATS).map(k => `<span class="chip">${STATS[k].short} ${power(k)}</span>`).join('') : '';
+}
+function hud() {
+  $('hud').innerHTML = `<span>Shards ${shardCount()}/3</span><span>Health ${maxHp()}</span>`;
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+// Which areas can you walk to, and which obstacles are at their edges?
+function reachable() {
+  const seen = new Set(['camp']); let grew = true;
+  while (grew) { grew = false;
+    for (const o of OBS) if (o.a && isDone(o.id) && (seen.has(o.a) !== seen.has(o.b))) { seen.add(o.a); seen.add(o.b); grew = true; } }
+  return seen;
+}
+function frontier() {
+  const R = reachable();
+  return OBS.filter(o => !isDone(o.id) && (o.room ? R.has(o.room) : (R.has(o.a) || R.has(o.b))));
+}
+const areaOf = o => { if (o.room) return ROOMS[o.room].name; const R = reachable(); return 'Path to ' + ROOMS[R.has(o.a) ? o.b : o.a].name; };
+function renderPaths() {
+  const f = frontier().map(o => ({o, c: check(o)})).sort((x, y) => (y.c.ok - x.c.ok) || (reqOf(x.o) - reqOf(y.o)));
+  const tag = o => o.kind === 'gate' ? '<span class="tag gate">3 ◆</span>' : `<span class="tag ${o.stat}">${STATS[o.stat].ch}${reqOf(o)}</span>`;
+  $('paths').innerHTML = `<h3>Your options right now</h3>
+    <p class="hint">Obstacles you can walk to. Pick one that fits what you can do, or the body part you want to train. U = Upper body, L = Lower body, C = Core.</p>` +
+    (f.length ? f.map(({o, c}) => `<div class="opt">${tag(o)}<div><b>${esc(o.name)}</b>${o.shard ? ` <span class="hint">(guards the ${o.shard})</span>` : ''}<small>${esc(areaOf(o))}</small></div>
+      <div class="st ${c.ok ? 'good' : 'warn'}">${c.ok ? 'Ready' : (c.short || 'Locked')}</div></div>`).join('')
+      : '<p class="good">Everything is cleared. You beat this sample map!</p>');
+}
+
+// Starting test
+$('b-go').onclick = () => {
+  const g = k => num($('b-' + k).value, NaN);
+  const p = g('pushups'), q = g('squats'), pl = g('plank');
+  if (!(p > 0 && q > 0 && pl > 0)) { $('b-err').textContent = 'Please fill in push-ups, squats and plank with numbers above 0.'; return; }
+  const su = g('situps'), pu = g('pullups');
+  S.baseline = {pushups: p, squats: q, plank: pl, situps: su > 0 ? su : Math.max(5, Math.round(q * 0.8)), pullups: pu > 0 ? pu : 1};
+  S.best = {...S.baseline}; S.created = now();
+  save(); show('quest');
+};
+
+// Log workout
+let curEx = 'pushups', sets = [{n: '', wt: ''}];
+function renderLog() {
+  $('exs').innerHTML = Object.keys(EX).map(k => `<button data-ex="${k}" class="${k === curEx ? 'sel' : ''}">${EX[k].name}</button>`).join('');
+  $('exs').querySelectorAll('button').forEach(b => b.onclick = () => { curEx = b.dataset.ex; renderLog(); });
+  const u = EX[curEx].unit === 'sec' ? 'Seconds' : 'Reps';
+  $('sets').innerHTML = `<p class="hint">${EX[curEx].name} train <b>${STATS[EX[curEx].stat].name}</b>. Your best: ${S.best[curEx]} ${EX[curEx].unit}.</p>` +
+    sets.map((s, i) => `<div class="set"><span>${i + 1}</span>
+      <input id="s-n-${i}" type="number" inputmode="numeric" min="0" placeholder="${u}" aria-label="Set ${i + 1} ${u}" value="${esc(s.n)}">
+      <input id="s-w-${i}" type="number" inputmode="decimal" min="0" placeholder="Weight" aria-label="Set ${i + 1} weight" value="${esc(s.wt)}">
+      <button data-del="${i}" aria-label="Remove set ${i + 1}">&times;</button></div>`).join('');
+  sets.forEach((s, i) => { $('s-n-' + i).oninput = e => s.n = e.target.value; $('s-w-' + i).oninput = e => s.wt = e.target.value; });
+  $('sets').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sets.splice(+b.dataset.del, 1); if (!sets.length) sets.push({n: '', wt: ''}); renderLog(); });
+}
+$('add-set').onclick = () => { const last = sets[sets.length - 1]; sets.push({n: last.n, wt: last.wt}); renderLog(); };
+$('save-log').onclick = () => {
+  const done = sets.map(s => ({n: num(s.n), wt: Math.max(0, num(s.wt))})).filter(s => s.n > 0);
+  if (!done.length) { $('log-res').innerHTML = '<div class="card warn">Enter at least one set.</div>'; return; }
+  const ex = EX[curEx], k = ex.stat, st = S.stats[k], before = power(k), base = S.baseline[curEx];
+  const readyBefore = frontier().filter(o => check(o).ok).length;
+  let xp = 0;
+  for (const s of done) xp += Math.min(200, s.n / base * 100 * (1 + Math.min(s.wt, 100) / 100)); // a max-effort set ~100 XP
+  xp = Math.round(xp);
+  const top = Math.max(...done.map(s => s.n)), pb = top > S.best[curEx];
+  st.xp += xp; st.last = now(); st.drained = 0;
+  if (pb) { S.best[curEx] = top; st.upg += 1; }
+  S.log.unshift({t: now(), ex: curEx, sets: done, xp, pb});
+  save();
+  const after = power(k), opened = frontier().filter(o => check(o).ok).length - readyBefore;
+  $('log-res').innerHTML = `<div class="card res"><h3>+${xp} ${STATS[k].name} XP</h3>
+    ${pb ? `<p class="good">New personal best: ${top} ${ex.unit}! +1 permanent ${STATS[k].short} upgrade.</p>` : ''}
+    <p>${STATS[k].short} power ${after > before ? `went from ${before} to <b>${after}</b>.` : `is ${after}. ${lvlStart(lvl(st.xp) + 1) - st.xp} XP to the next level.`}
+    ${opened > 0 ? ` <span class="good">${opened} more obstacle${opened > 1 ? 's are' : ' is'} now ready for you.</span>` : ''}</p>
+    <button class="pri" id="go-q">Back to the map</button></div>`;
+  $('go-q').onclick = () => show('quest');
+  sets = [{n: '', wt: ''}]; chips(); renderLog();
+};
+
+// Hero screen
+const fmtDate = t => new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+function renderHero() {
+  $('stats').innerHTML = Object.keys(STATS).map(k => {
+    const s = S.stats[k], L = lvl(s.xp), a = lvlStart(L), b = lvlStart(L + 1), pct = Math.round((s.xp - a) / (b - a) * 100), id = idle(k), r = rust(k);
+    return `<div class="card stat"><div class="lv">${power(k)}<small>power</small></div>
+      <div><b>${STATS[k].name}</b> <span class="hint">Level ${L} + ${s.upg} best${s.upg === 1 ? '' : 's'}</span></div>
+      <div class="bar" title="${s.xp - a} of ${b - a} XP"><i style="width:${pct}%"></i></div>
+      <div class="hint">${s.xp - a} / ${b - a} XP to level ${L + 1}. ${STATS[k].does}</div>
+      ${id > 0 ? `<div class="warn" style="grid-column:1/-1">${id} idle day${id > 1 ? 's' : ''}: losing 10% XP per day.${r ? ` Obstacles that test ${STATS[k].short} are +${r} tougher.` : ''} Do some ${STATS[k].ex} to stop it.</div>` : ''}
+    </div>`;
+  }).join('') + `<p class="hint">Health in fights: ${maxHp()} (4 + 2 per Core power). Shards found: ${shardCount()} of 3.</p>`;
+  $('bests').innerHTML = `<table><tr><th>Exercise</th><th>Starting test</th><th>Best</th></tr>${Object.keys(EX).map(k =>
+    `<tr><td>${EX[k].name}</td><td>${S.baseline[k]} ${EX[k].unit}</td><td>${S.best[k]} ${EX[k].unit}</td></tr>`).join('')}</table>`;
+  $('hist').innerHTML = S.log.length ? `<table><tr><th>When</th><th>Exercise</th><th>Sets</th><th>XP</th></tr>${S.log.slice(0, 30).map(w =>
+    `<tr><td>${fmtDate(w.t)}</td><td>${EX[w.ex].name}${w.pb ? ' <span class="good">PB</span>' : ''}</td><td>${w.sets.map(s => s.n + (s.wt ? '@' + s.wt : '')).join(', ')}</td><td>${w.xp}</td></tr>`).join('')}</table>`
+    : '<p class="hint">No workouts yet. Log one to power up your warrior.</p>';
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(S)); $('bk-msg').textContent = 'Copied. Paste it into a note or email to yourself to keep it safe.'; } catch (e) { $('restore').value = JSON.stringify(S); $('bk-msg').textContent = 'Copy was blocked, so the data is in the box above. Select it and copy it by hand.'; } };
+$('do-restore').onclick = () => { try { const o = JSON.parse($('restore').value); if (!o.baseline) throw 0; S = clean(o); save(); $('restore').value = ''; $('bk-msg').textContent = 'Restored.'; boot(); } catch (e) { $('bk-msg').textContent = 'That doesn\'t look like Iron Path save data.'; } };
+$('skip').onclick = () => { S.offset += 1; decay(); save(); chips(); renderHero(); $('t-msg').textContent = `Skipped ahead. Pretend time is now ${S.offset} day${S.offset > 1 ? 's' : ''} ahead.`; };
+$('boost').onclick = () => { for (const k in S.stats) { S.stats[k].xp += 100; S.stats[k].last = now(); S.stats[k].drained = 0; } save(); chips(); renderHero(); $('t-msg').textContent = 'Added 100 XP to every stat (testing only, not saved as a workout).'; };
+let resetArm = 0;
+$('reset').onclick = () => {
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('reset').textContent = 'Tap again to erase everything'; return; }
+  S = fresh(); save(); $('reset').textContent = 'Reset everything'; boot();
+};
+
+/* ---------- Message strip under the map ---------- */
+let sayKey = '';
+function say(html, btn, key) {
+  if (key && key === sayKey) return;
+  sayKey = key || '';
+  $('msg').innerHTML = html + (btn ? `<br><button class="pri" id="msg-btn">${btn}</button>` : '');
+  if (btn) $('msg-btn').onclick = () => show('log');
+}
+const idleMsg = () => say('Drag anywhere on the map to walk (arrow keys or WASD on a computer). Walk into an obstacle to try it. Tap <b>Map</b> to see the whole world.', null, 'idle');
+
+/* ---------- The game (Phaser) ---------- */
+class World extends Phaser.Scene {
+  constructor() { super('w'); }
+  makeTextures() {
+    if (this.textures.exists('hero')) return;
+    const g = this.make.graphics({x: 0, y: 0, add: false});
+    const T = (k, w, h, f) => { g.clear(); f(); g.generateTexture(k, w, h); };
+    // tiles: 0 grass, 1 grass alt, 2 sand path, 3 tree, 4 water, 5 stone floor
+    T('tiles', TS * 6, TS, () => {
+      g.fillStyle(0x86cc5e); g.fillRect(0, 0, 32, 32); g.fillStyle(0x7cc356); g.fillRect(6, 22, 5, 2); g.fillRect(20, 8, 4, 2);
+      g.fillStyle(0x7ec457); g.fillRect(32, 0, 32, 32); g.fillStyle(0x8fd166); g.fillRect(40, 12, 5, 2); g.fillRect(54, 24, 4, 2);
+      g.fillStyle(0xe9be80); g.fillRect(64, 0, 32, 32); g.fillStyle(0xdcae70); g.fillRect(70, 10, 4, 3); g.fillRect(84, 22, 3, 3);
+      g.fillStyle(0x4c9440); g.fillRect(96, 0, 32, 32); g.fillStyle(0x24642a); g.fillCircle(112, 18, 15); g.fillStyle(0x2f7d32); g.fillCircle(111, 15, 13); g.fillStyle(0x45a046); g.fillCircle(107, 11, 6);
+      g.fillStyle(0x3f8fd6); g.fillRect(128, 0, 32, 32); g.fillStyle(0x7fbdf0); g.fillRect(132, 8, 10, 2); g.fillRect(146, 20, 10, 2);
+      g.fillStyle(0x8e8e96); g.fillRect(160, 0, 32, 32); g.fillStyle(0x7a7a82); g.fillRect(160, 15, 32, 2); g.fillRect(175, 0, 2, 15); g.fillRect(166, 17, 2, 15);
+    });
+    T('hero', 28, 40, () => {
+      g.fillStyle(0x3b2a1e); g.fillRect(8, 31, 5, 9); g.fillRect(15, 31, 5, 9);
+      g.fillStyle(0xc8322b); g.fillRect(5, 15, 18, 17); g.fillStyle(0x7a1a16); g.fillRect(5, 27, 18, 3);
+      g.fillStyle(0xe2a97c); g.fillRect(8, 4, 12, 12); g.fillRect(1, 17, 4, 9); g.fillRect(23, 17, 4, 9);
+      g.fillStyle(0xd8dde3); g.fillRect(7, 1, 14, 6); g.fillRect(7, 6, 3, 6); g.fillRect(18, 6, 3, 6);
+      g.fillStyle(0xf0c040); g.fillRect(12, 0, 4, 3);
+      g.fillStyle(0x111111); g.fillRect(11, 9, 2, 2); g.fillRect(16, 9, 2, 2);
+    });
+    T('fist', 12, 10, () => { g.fillStyle(0xe2a97c); g.fillRoundedRect(0, 0, 12, 10, 3); g.fillStyle(0xffffff, 0.6); g.fillRect(2, 2, 3, 2); });
+    T('shadow', 24, 8, () => { g.fillStyle(0x000000, 0.25); g.fillEllipse(12, 4, 24, 8); });
+    // obstacles (drawn to block up-down movement; turned sideways for left-right corridors)
+    T('boulder', 64, 64, () => { g.fillStyle(0x000000, 0.15); g.fillEllipse(32, 54, 60, 16); g.fillStyle(0x8d8f98); g.fillRoundedRect(4, 10, 40, 44, 12); g.fillStyle(0x9fa2ab); g.fillRoundedRect(26, 4, 34, 48, 12); g.fillStyle(0xbfc2c9); g.fillRoundedRect(30, 8, 14, 10, 4); g.fillRoundedRect(8, 14, 12, 8, 4); g.fillStyle(0x6c6e76); g.fillRect(14, 36, 16, 3); g.fillRect(40, 30, 12, 3); });
+    T('granite', 64, 64, () => { g.fillStyle(0x000000, 0.15); g.fillEllipse(32, 56, 62, 14); g.fillStyle(0x4f525a); g.fillRoundedRect(2, 4, 60, 54, 14); g.fillStyle(0x666a73); g.fillRoundedRect(8, 8, 26, 16, 6); g.fillStyle(0x3a3c42); g.fillRect(20, 36, 26, 4); g.fillRect(34, 22, 4, 16); g.fillStyle(0xd0d3da); g.fillRect(44, 12, 3, 3); g.fillRect(14, 44, 3, 3); });
+    T('thorns', 64, 64, () => { g.fillStyle(0x235a22); g.fillCircle(16, 34, 18); g.fillCircle(46, 34, 18); g.fillCircle(32, 24, 18); g.fillStyle(0x2f7a2c); g.fillCircle(28, 20, 10); g.fillCircle(46, 30, 9);
+      g.fillStyle(0xe6a1c8); [[8, 26], [20, 46], [36, 10], [52, 44], [44, 20], [26, 34], [56, 30], [12, 42]].forEach(([x, y]) => g.fillTriangle(x, y, x + 4, y - 7, x + 8, y)); });
+    T('log', 64, 64, () => { g.fillStyle(0x000000, 0.18); g.fillRect(2, 38, 60, 8); g.fillStyle(0x7a4e2a); g.fillRoundedRect(0, 20, 64, 22, 8); g.fillStyle(0x5e3a1e); g.fillRect(6, 26, 40, 2); g.fillRect(14, 34, 44, 2); g.fillStyle(0xd9b07a); g.fillCircle(56, 31, 9); g.fillStyle(0xb48650); g.fillCircle(56, 31, 5); g.fillStyle(0x3f8a34); g.fillCircle(10, 18, 6); g.fillCircle(18, 16, 5); });
+    const ledge = (c1, c2, c3) => () => { g.fillStyle(c3); g.fillRect(0, 34, 64, 30); g.fillStyle(c1); g.fillRect(0, 0, 64, 36); g.fillStyle(c2); for (let x = 0; x < 64; x += 16) g.fillRect(x, 30, 12, 6); g.fillRect(6, 8, 18, 4); g.fillRect(36, 18, 20, 4); };
+    T('ledge', 64, 64, ledge(0xa47a52, 0x7e5a39, 0x6c4c30));
+    T('cliff', 64, 64, ledge(0x8f8a84, 0x66625e, 0x4e4b48));
+    T('bridge', 64, 64, () => { g.fillStyle(0x3f8fd6); g.fillRect(0, 0, 64, 64); g.fillStyle(0x7fbdf0); g.fillRect(4, 10, 14, 2); g.fillRect(40, 44, 16, 2);
+      g.fillStyle(0x8a5a30); g.fillRect(6, 0, 4, 64); g.fillRect(54, 0, 4, 64); g.fillStyle(0xa8743e); g.fillRect(12, 2, 40, 7); g.fillRect(12, 12, 40, 7); g.fillRect(18, 50, 34, 7); g.fillRect(12, 58, 30, 6); });
+    T('rapids', 64, 64, () => { g.fillStyle(0x2f7fc6); g.fillRect(0, 0, 64, 64); g.fillStyle(0xe8f6ff); for (let y = 6; y < 64; y += 12) { g.fillRect((y * 7) % 20, y, 22, 3); g.fillRect(34 + (y * 5) % 14, y + 4, 18, 3); } g.fillStyle(0x6d6f75); g.fillCircle(20, 30, 5); g.fillCircle(46, 14, 4); });
+    T('bog', 64, 64, () => { g.fillStyle(0x5a3f22); g.fillRoundedRect(0, 0, 64, 64, 14); g.fillStyle(0x6d4e2c); g.fillCircle(20, 20, 10); g.fillCircle(44, 42, 12); g.fillStyle(0x8a6a44); g.fillCircle(16, 46, 4); g.fillCircle(46, 16, 3); g.fillCircle(30, 32, 3); });
+    T('chasm', 64, 64, () => { g.fillStyle(0x6a5440); g.fillRect(0, 8, 64, 48); g.fillStyle(0x1c1410); g.fillRect(0, 14, 64, 36); g.fillStyle(0x6a5440); for (let x = 0; x < 64; x += 10) { g.fillTriangle(x, 14, x + 5, 20, x + 10, 14); g.fillTriangle(x, 50, x + 5, 44, x + 10, 50); } });
+    T('gate', 64, 64, () => { g.fillStyle(0x6b6b73); g.fillRect(0, 0, 10, 64); g.fillRect(54, 0, 10, 64); g.fillStyle(0x2b2b30); g.fillRect(10, 6, 44, 52); g.fillStyle(0x8a8a92); for (let x = 14; x < 54; x += 8) g.fillRect(x, 6, 3, 52); g.fillRect(10, 20, 44, 3); g.fillRect(10, 42, 44, 3);
+      [[0xe0463e, 20], [0x3c8fe0, 32], [0xf0b429, 44]].forEach(([c, x]) => { g.fillStyle(0x111111); g.fillCircle(x, 31, 5); }); });
+    T('planks', 64, 64, () => { g.fillStyle(0x8a5a30); g.fillRect(8, 0, 3, 64); g.fillRect(53, 0, 3, 64); g.fillStyle(0xb7834a); for (let y = 1; y < 64; y += 9) g.fillRect(11, y, 42, 7); g.fillStyle(0x9a6a38); for (let y = 1; y < 64; y += 9) g.fillRect(11, y + 5, 42, 2); });
+    T('rubble', 64, 64, () => { g.fillStyle(0x9fa2ab); [[12, 14, 6], [44, 20, 5], [26, 46, 7], [50, 50, 4], [18, 34, 3]].forEach(([x, y, r]) => g.fillCircle(x, y, r)); });
+    T('stump', 64, 64, () => { g.fillStyle(0x5e3a1e); g.fillCircle(14, 40, 5); g.fillCircle(50, 36, 5); g.fillStyle(0x235a22); g.fillCircle(8, 14, 6); g.fillCircle(56, 14, 6); });
+    T('gateOpen', 64, 64, () => { g.fillStyle(0x6b6b73); g.fillRect(0, 0, 10, 64); g.fillRect(54, 0, 10, 64); g.fillStyle(0x8a8a92); g.fillRect(10, 0, 6, 64); g.fillRect(48, 0, 6, 64); });
+    // foes
+    T('dummy', 32, 44, () => { g.fillStyle(0x6b4a2e); g.fillRect(14, 20, 4, 24); g.fillRect(2, 18, 28, 4); g.fillStyle(0xd8b65e); g.fillRoundedRect(7, 12, 18, 20, 5); g.fillCircle(16, 9, 8); g.fillStyle(0xc8322b); g.fillCircle(16, 22, 4); g.fillStyle(0xffffff); g.fillCircle(16, 22, 2); });
+    T('wolf', 52, 40, () => { g.fillStyle(0x5d636d); g.fillRect(10, 28, 5, 12); g.fillRect(36, 28, 5, 12); g.fillStyle(0x7d8490); g.fillRoundedRect(6, 12, 38, 20, 9); g.fillRoundedRect(30, 2, 20, 18, 6); g.fillTriangle(32, 4, 36, -4, 40, 4); g.fillTriangle(42, 4, 46, -4, 50, 4); g.fillRect(0, 12, 10, 5);
+      g.fillStyle(0xffe08a); g.fillRect(36, 9, 3, 3); g.fillRect(44, 9, 3, 3); g.fillStyle(0xffffff); g.fillRect(38, 16, 8, 2); });
+    T('troll', 60, 66, () => { g.fillStyle(0x3d5a2a); g.fillRect(14, 50, 12, 16); g.fillRect(34, 50, 12, 16); g.fillStyle(0x6f9a46); g.fillRoundedRect(8, 22, 44, 34, 12); g.fillRoundedRect(16, 2, 28, 26, 9);
+      g.fillStyle(0x7b5a34); g.fillRect(8, 44, 44, 7); g.fillStyle(0xffffff); g.fillRect(21, 21, 3, 5); g.fillRect(36, 21, 3, 5); g.fillStyle(0xd8302a); g.fillRect(21, 11, 4, 3); g.fillRect(35, 11, 4, 3); g.fillStyle(0x5a3b1e); g.fillRoundedRect(0, 16, 9, 40, 4); });
+    T('golem', 60, 66, () => { g.fillStyle(0x5c5f66); g.fillRect(12, 50, 14, 16); g.fillRect(34, 50, 14, 16); g.fillStyle(0x80848c); g.fillRoundedRect(6, 18, 48, 36, 8); g.fillRoundedRect(18, 0, 24, 22, 6); g.fillRoundedRect(0, 20, 10, 30, 4); g.fillRoundedRect(50, 20, 10, 30, 4);
+      g.fillStyle(0x5c5f66); g.fillRect(14, 30, 30, 3); g.fillRect(26, 34, 3, 16); g.fillStyle(0x7fe0ff); g.fillRect(23, 9, 4, 4); g.fillRect(33, 9, 4, 4); g.fillStyle(0xf0b429); g.fillCircle(30, 40, 4); });
+    T('warlord', 60, 70, () => { g.fillStyle(0x8f1d18); g.fillTriangle(6, 18, 54, 18, 58, 66); g.fillTriangle(6, 18, 2, 66, 54, 18); g.fillStyle(0x2a2a30); g.fillRect(16, 52, 11, 18); g.fillRect(33, 52, 11, 18); g.fillStyle(0x3d3e47); g.fillRoundedRect(10, 18, 40, 38, 8);
+      g.fillStyle(0x55565f); g.fillRoundedRect(18, 0, 24, 24, 6); g.fillStyle(0xd8302a); g.fillRect(22, 10, 16, 3); g.fillStyle(0xcfd3da); g.fillTriangle(16, 2, 20, -8, 24, 4); g.fillTriangle(36, 4, 40, -8, 44, 2); g.fillStyle(0xd0d4da); g.fillRect(52, 6, 4, 50); g.fillStyle(0x6b4a2e); g.fillRect(50, 40, 8, 4); });
+    SHARDS.forEach(o => T('shard-' + o.id, 20, 28, () => { g.fillStyle(o.sc); g.fillTriangle(10, 0, 20, 12, 10, 28); g.fillTriangle(10, 0, 0, 12, 10, 28); g.fillStyle(0xffffff, 0.55); g.fillTriangle(10, 2, 5, 12, 10, 12); }));
+    T('pedestal', 32, 20, () => { g.fillStyle(0x6b6b73); g.fillRoundedRect(2, 4, 28, 16, 4); g.fillStyle(0x8a8a92); g.fillRoundedRect(4, 2, 24, 8, 3); });
+    // decoration
+    T('tent', 56, 48, () => { g.fillStyle(0x000000, 0.18); g.fillEllipse(28, 44, 56, 10); g.fillStyle(0xc8322b); g.fillTriangle(28, 0, 0, 44, 56, 44); g.fillStyle(0x8f1d18); g.fillTriangle(28, 0, 28, 44, 56, 44); g.fillStyle(0x3b2a1e); g.fillTriangle(28, 18, 20, 44, 36, 44); });
+    T('fire', 28, 28, () => { g.fillStyle(0x6b4a2e); g.fillRect(2, 20, 24, 5); g.fillRect(8, 16, 12, 5); g.fillStyle(0xff8a2a); g.fillTriangle(6, 20, 14, 0, 22, 20); g.fillStyle(0xffd54a); g.fillTriangle(10, 20, 14, 7, 18, 20); });
+    T('flower', 10, 10, () => { g.fillStyle(0xffffff); g.fillCircle(3, 5, 2); g.fillCircle(7, 5, 2); g.fillCircle(5, 3, 2); g.fillCircle(5, 7, 2); g.fillStyle(0xf0c040); g.fillCircle(5, 5, 1.5); });
+    T('tuft', 14, 10, () => { g.fillStyle(0x4f9a3a); g.fillTriangle(0, 10, 3, 0, 6, 10); g.fillTriangle(4, 10, 7, 1, 10, 10); g.fillTriangle(8, 10, 11, 2, 14, 10); });
+    T('chip', 6, 6, () => { g.fillStyle(0x8a8c93); g.fillRect(0, 0, 6, 6); });
+    T('spark', 4, 4, () => { g.fillStyle(0xffe08a); g.fillRect(0, 0, 4, 4); });
+    T('ring', 64, 64, () => { g.lineStyle(4, 0xffe08a); g.strokeCircle(32, 32, 28); });
+  }
+  buildMap() {
+    const m = Array.from({length: MW}, () => Array(MW).fill(3));
+    const fill = (x0, y0, x1, y1, f) => { for (let y = Math.max(0, y0); y <= Math.min(MW - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(MW - 1, x1); x++) m[y][x] = typeof f === 'function' ? f(x, y) : f; };
+    for (const k in ROOMS) { const [x0, y0, x1, y1] = ROOMS[k].r; fill(x0, y0, x1, y1, k === 'castle' ? 5 : (x, y) => (Math.floor(x / 2) + Math.floor(y / 2)) % 2); }
+    const ctr = k => { const [x0, y0, x1, y1] = ROOMS[k].r; return [Math.floor((x0 + x1) / 2), Math.floor((y0 + y1) / 2)]; };
+    for (const o of OBS) if (o.c) {
+      fill(...o.c, 2);
+      for (const rk of [o.a, o.b]) {
+        if (rk === 'castle') continue;
+        const [cx, cy] = ctr(rk), [tx, ty] = o.t;
+        if (o.dir === 'h') { fill(Math.min(cx, tx), ty, Math.max(cx, tx), ty + 1, 2); fill(cx, Math.min(ty, cy), cx + 1, Math.max(ty, cy), 2); }
+        else { fill(tx, Math.min(ty, cy), tx + 1, Math.max(ty, cy), 2); fill(Math.min(cx, tx), cy, Math.max(cx, tx), cy + 1, 2); }
+      }
+      if (o.water) { const [tx, ty] = o.t; fill(tx, ty, tx + 1, ty + 1, 4); }
+    }
+    fill(22, 40, 25, 43, 2); // camp clearing
+    return m;
+  }
+  create() {
+    this.makeTextures();
+    const map = this.make.tilemap({data: this.buildMap(), tileWidth: TS, tileHeight: TS});
+    const layer = map.createLayer(0, map.addTilesetImage('tiles'), 0, 0);
+    layer.setCollision([3]);
+    this.physics.world.setBounds(0, 0, WPX, WPX);
+
+    // decoration (deterministic so it looks the same every time)
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const k in ROOMS) { if (k === 'castle') continue; const [x0, y0, x1, y1] = ROOMS[k].r;
+      for (let i = 0; i < 10; i++) { const x = (x0 + rnd() * (x1 - x0 + 1)) * TS, y = (y0 + rnd() * (y1 - y0 + 1)) * TS; this.add.image(x, y, rnd() < 0.5 ? 'flower' : 'tuft').setDepth(1); } }
+    this.add.image(27 * TS, 38.6 * TS, 'tent').setDepth(38.6 * TS + 20);
+    const fire = this.add.image(24 * TS, 39.5 * TS, 'fire').setDepth(39.5 * TS);
+    this.tweens.add({targets: fire, scaleY: 1.12, duration: 300, yoyo: true, repeat: -1});
+    this.roomLabels = Object.keys(ROOMS).map(k => { const [x0, y0, x1, y1] = ROOMS[k].r;
+      return this.add.text((x0 + x1 + 1) / 2 * TS, (y0 + y1 + 1) / 2 * TS, ROOMS[k].name, {fontFamily: 'Teko, sans-serif', fontSize: '22px', color: '#ffffff', stroke: '#000', strokeThickness: 4}).setOrigin(0.5).setDepth(9000).setVisible(false); });
+
+    // hero
+    const p = S.pos || CAMP;
+    this.shadow = this.add.image(p.x, p.y + 18, 'shadow');
+    this.hero = this.physics.add.sprite(p.x, p.y, 'hero');
+    this.hero.body.setSize(16, 12).setOffset(6, 27);
+    this.hero.setCollideWorldBounds(true);
+    this.physics.add.collider(this.hero, layer);
+    this.fist = this.add.image(0, 0, 'fist').setVisible(false).setDepth(9500);
+    this.youRing = this.add.image(p.x, p.y, 'ring').setVisible(false).setDepth(9400);
+
+    // obstacles
+    this.items = OBS.map(o => {
+      const it = {o};
+      const x = o.t ? (o.t[0] + 1) * TS : (o.at[0] + 0.5) * TS, y = o.t ? (o.t[1] + 1) * TS : (o.at[1] + 0.5) * TS;
+      it.x = x; it.y = y;
+      if (o.shard) {
+        this.add.image(x, y - 46, 'pedestal').setDepth(y - 50);
+        it.shardImg = isDone(o.id) ? null : this.add.image(x, y - 58, 'shard-' + o.id).setDepth(y - 40);
+        if (it.shardImg) this.tweens.add({targets: it.shardImg, y: y - 64, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut'});
+      }
+      if (isDone(o.id)) { this.leaveMark(it, false); return it; }
+      it.spr = this.physics.add.staticImage(x, y, o.key).setDepth(y);
+      if (o.dir === 'h' && o.kind !== 'foe') it.spr.setAngle(90);
+      if (o.t) it.spr.body.setSize(64, 64, true); else it.spr.body.setSize(it.spr.width * 0.8, it.spr.height * 0.6, true);
+      if (o.kind === 'foe' && o.dir) it.spr.body.setSize(64, 48, true);
+      this.physics.add.collider(this.hero, it.spr, () => this.bump(it));
+      it.label = this.add.text(x, y - (o.kind === 'foe' ? it.spr.height / 2 + 12 : 40), '', {fontFamily: 'Teko, sans-serif', fontSize: '20px', color: '#fff', stroke: '#000', strokeThickness: 4}).setOrigin(0.5).setDepth(9000);
+      this.labelOf(it);
+      return it;
+    });
+
+    // touch joystick: put a finger down anywhere and drag
+    this.joy = null;
+    this.joyG = this.add.graphics().setScrollFactor(0).setDepth(9999);
+    this.input.on('pointerdown', q => { if (!this.mapMode) this.joy = {x: q.x, y: q.y, dx: 0, dy: 0, id: q.id}; });
+    this.input.on('pointermove', q => { if (this.joy && q.id === this.joy.id) { this.joy.dx = q.x - this.joy.x; this.joy.dy = q.y - this.joy.y; } });
+    const up = q => { if (this.joy && q.id === this.joy.id) this.joy = null; };
+    this.input.on('pointerup', up); this.input.on('pointerupoutside', up);
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,W,A,S,D', false);
+
+    this.cameras.main.setBounds(0, 0, WPX, WPX).startFollow(this.hero, true, 0.15, 0.15).setRoundPixels(true);
+    this.chips = this.add.particles(0, 0, 'chip', {speed: {min: 80, max: 240}, angle: {min: 0, max: 360}, lifespan: 600, quantity: 16, emitting: false}).setDepth(9600);
+    this.sparks = this.add.particles(0, 0, 'spark', {speed: {min: 60, max: 180}, lifespan: 300, quantity: 6, emitting: false}).setDepth(9600);
+    this.busy = false; this.cool = 0; this.knock = 0; this.mapMode = false; this.hintT = 0;
+    $('mapbtn').textContent = 'Map'; $('fight').classList.remove('on');
+    sayKey = ''; idleMsg();
+  }
+  labelOf(it) {
+    const o = it.o, c = check(o);
+    const txt = o.kind === 'gate' ? `${shardCount()}/3 shards` : `${STATS[o.stat].ch}${reqOf(o)}`;
+    it.label.setText(txt + (c.ok ? ' ✓' : '')).setColor(c.ok ? '#9cf5a8' : o.kind === 'gate' ? '#ffffff' : {upper: '#ffb0a8', lower: '#a8d4ff', core: '#ffe08a'}[o.stat]);
+  }
+  leaveMark(it, anim) { // what stays behind once an obstacle is cleared
+    const o = it.o, key = {smash: o.key === 'thorns' ? 'stump' : 'rubble', leap: 'planks', cross: 'planks', gate: 'gateOpen'}[o.kind];
+    if (key) { const m = this.add.image(it.x, it.y, key).setDepth(2); if (o.dir === 'h' && key !== 'rubble' && key !== 'stump') m.setAngle(90); if (anim) { m.setAlpha(0); this.tweens.add({targets: m, alpha: 1, duration: 400}); } }
+  }
+  float(x, y, s, c = '#ffffff') {
+    const t = this.add.text(x, y, s, {fontFamily: 'Teko, sans-serif', fontSize: '24px', color: c, stroke: '#000', strokeThickness: 4}).setOrigin(0.5).setDepth(9800);
+    this.tweens.add({targets: t, y: y - 40, alpha: 0, duration: 1000, onComplete: () => t.destroy()});
+  }
+  bump(it) {
+    if (this.busy || this.mapMode || this.time.now < this.cool || isDone(it.o.id)) return;
+    const o = it.o, c = check(o);
+    this.cool = this.time.now + 1200;
+    if (!c.ok) {
+      const h = this.hero, a = Math.atan2(h.y - it.y, h.x - it.x);
+      this.knock = this.time.now + 220; h.setVelocity(Math.cos(a) * 220, Math.sin(a) * 220);
+      this.float(h.x, h.y - 30, o.kind === 'foe' ? 'TOO STRONG' : o.kind === 'gate' ? 'SEALED' : 'NOT YET', '#ffb3a8');
+      this.cameras.main.shake(120, 0.005);
+      say(`<b>${o.name}</b>: ${c.why}${o.stat ? ` Do some ${STATS[o.stat].ex}${o.kind === 'foe' ? ' or sit-ups/plank' : ''} to power up, or try a different obstacle.` : ' Find them behind the Troll chief, the Great chasm and the Stone golem.'}`, o.stat ? 'Log a workout' : null, 'no-' + o.id);
+      return;
+    }
+    this.busy = true; this.hero.setVelocity(0); this.joy = null; this.joyG.clear();
+    ({smash: () => this.doSmash(it), leap: () => this.doMove(it, true), cross: () => this.doMove(it, false), foe: () => this.doFight(it), gate: () => this.doGate(it)})[o.kind]();
+  }
+  punchAnim(tx, ty) {
+    const h = this.hero, a = Math.atan2(ty - h.y, tx - h.x);
+    this.fist.setPosition(h.x + Math.cos(a) * 14, h.y + Math.sin(a) * 14).setVisible(true);
+    this.tweens.add({targets: this.fist, x: h.x + Math.cos(a) * 28, y: h.y + Math.sin(a) * 28, duration: 80, yoyo: true, onComplete: () => this.fist.setVisible(false)});
+  }
+  doSmash(it) {
+    say(`<b>Smash!</b> Your Upper body power breaks through the ${it.o.name.toLowerCase()}.`, null, 'act');
+    for (let i = 0; i < 3; i++) this.time.delayedCall(i * 260, () => {
+      this.punchAnim(it.x, it.y); this.sparks.explode(6, (this.hero.x + it.x) / 2, (this.hero.y + it.y) / 2);
+      this.cameras.main.shake(90, 0.005); this.tweens.add({targets: it.spr, x: it.x + 3, duration: 40, yoyo: true});
+    });
+    this.time.delayedCall(820, () => { this.chips.explode(30, it.x, it.y); this.tweens.add({targets: it.spr, alpha: 0, scale: 1.2, duration: 250}); this.clear(it); });
+  }
+  doMove(it, jump) {
+    const h = this.hero, o = it.o;
+    let tx = it.x, ty = it.y;
+    if (o.dir === 'h') { tx = it.x + Math.sign(it.x - h.x) * 72; ty = it.y; }
+    else if (o.dir === 'v') { ty = it.y + Math.sign(it.y - h.y) * 72; tx = it.x; }
+    else { ty = it.y + Math.sign(it.y - h.y || 1) * 60; tx = it.x; } // the Great chasm: hop across
+    say(jump ? `<b>Leap!</b> Your Lower body power carries you over the ${o.name.toLowerCase()}.` : `<b>Steady...</b> Your Core keeps you balanced across the ${o.name.toLowerCase()}.`, null, 'act');
+    h.body.enable = false;
+    const dur = jump ? 650 : 1300;
+    this.tweens.add({targets: h, x: tx, y: ty, duration: dur, ease: jump ? 'Sine.inOut' : 'Linear'});
+    if (jump) this.tweens.add({targets: h, scale: 1.45, duration: dur / 2, yoyo: true, ease: 'Sine.out'});
+    else this.tweens.add({targets: h, angle: 8, duration: 160, yoyo: true, repeat: 3, onComplete: () => h.setAngle(0)});
+    this.time.delayedCall(dur + 30, () => { h.body.enable = true; h.body.reset(tx, ty); h.setScale(1); this.clear(it); });
+  }
+  doGate(it) {
+    say('<b>The three shards glow.</b> The sealed gate swings open. The Warlord waits inside.', null, 'act');
+    this.cameras.main.shake(300, 0.006);
+    this.tweens.add({targets: it.spr, alpha: 0, duration: 700, onComplete: () => this.clear(it)});
+  }
+  doFight(it) {
+    const o = it.o, sim = simFight(o), f = $('fight'), H = this.hero;
+    const bars = (hp, fhp) => { f.innerHTML = `<div>You ${hp}/${sim.start}</div><div>${esc(o.name)} ${fhp}/${o.hp}</div>
+      <div class="hb"><i style="width:${hp / sim.start * 100}%;background:#5cc47c"></i></div><div class="hb"><i style="width:${fhp / o.hp * 100}%;background:#e0463e"></i></div>`; };
+    bars(sim.start, o.hp); f.classList.add('on');
+    say(`<b>Fight!</b> Upper body sets how hard you hit. Core sets your health (${sim.start}).`, null, 'act');
+    for (const e of sim.ev) this.time.delayedCall(e.t, () => {
+      if (!it.spr) return;
+      bars(e.hp, e.fhp);
+      if (e.me) { this.punchAnim(it.x, it.y); this.sparks.explode(6, it.x, it.y); it.spr.setTintFill(0xffffff); this.time.delayedCall(70, () => it.spr && it.spr.clearTint()); this.float(it.x, it.y - 30, '-' + e.d, '#ffe08a'); }
+      else { this.tweens.add({targets: it.spr, x: it.x + (H.x - it.x) * 0.25, y: it.y + (H.y - it.y) * 0.25, duration: 90, yoyo: true});
+        H.setTint(0xff6060); this.time.delayedCall(160, () => H.clearTint()); this.cameras.main.shake(110, 0.007); this.float(H.x, H.y - 30, '-' + e.d, '#ff8a80'); }
+    });
+    const end = (sim.ev.length ? sim.ev[sim.ev.length - 1].t : 0) + 350;
+    this.time.delayedCall(end, () => {
+      f.classList.remove('on');
+      if (sim.win) { const s = it.spr; this.tweens.add({targets: s, angle: 90, alpha: 0, duration: 500}); this.clear(it); }
+      else { // shouldn't happen (check() blocks fights you'd lose), but just in case
+        this.cameras.main.fadeOut(500); this.time.delayedCall(600, () => { S.pos = {...CAMP}; this.scene.restart(); });
+      }
+    });
+  }
+  clear(it) {
+    const o = it.o;
+    if (it.spr) { this.physics.world.disable(it.spr); const s = it.spr; it.spr = null; this.time.delayedCall(600, () => s.destroy()); }
+    it.label?.destroy();
+    if (!isDone(o.id)) S.done.push(o.id);
+    S.pos = {x: Math.round(this.hero.x), y: Math.round(this.hero.y)};
+    save();
+    this.leaveMark(it, true);
+    this.busy = false; this.cool = this.time.now + 400;
+    this.float(this.hero.x, this.hero.y - 44, o.kind === 'foe' ? 'VICTORY' : 'CLEARED', '#8ef0a0');
+    let extra = '';
+    if (o.shard) {
+      const sImg = it.shardImg; it.shardImg = null;
+      if (sImg) this.tweens.add({targets: sImg, x: this.hero.x, y: this.hero.y - 20, scale: 0.4, alpha: 0, duration: 700, onComplete: () => sImg.destroy()});
+      extra = ` You found the <b>${o.shard}</b> (${shardCount()} of 3).${shardCount() === 3 ? ' The sealed gate north of the Golem ruins will open now.' : ''}`;
+    }
+    if (o.boss) extra = ' <b>You defeated the Warlord and finished this sample map!</b>';
+    say(`<b>${o.name}</b> cleared. It stays cleared for good.${extra}`, null, 'done-' + o.id);
+    this.items.forEach(x => x.label && x.label.active && this.labelOf(x));
+    renderPaths(); hud();
+  }
+  toggleMap() {
+    if (this.busy) return;
+    const cam = this.cameras.main;
+    this.mapMode = !this.mapMode; this.joy = null; this.joyG.clear(); this.hero.setVelocity(0);
+    if (this.mapMode) {
+      const z = Math.min(cam.width / WPX, cam.height / WPX);
+      cam.stopFollow(); cam.useBounds = false; cam.setZoom(z); cam.centerOn(WPX / 2, WPX / 2);
+      this.roomLabels.forEach(t => t.setVisible(true).setScale(0.65 / z));
+      this.items.forEach(x => x.label && x.label.active && x.label.setScale(0.6 / z));
+      this.youRing.setVisible(true).setScale(0.45 / z).setPosition(this.hero.x, this.hero.y);
+      this.tweens.add({targets: this.youRing, alpha: 0.3, duration: 500, yoyo: true, repeat: -1});
+      $('mapbtn').textContent = 'Close map';
+      say('This is the whole world. The yellow ring is you. Labels show what each obstacle needs (U = Upper, L = Lower, C = Core). Green ones you can clear now.', null, 'map');
+    } else {
+      cam.useBounds = true; cam.setZoom(1); cam.startFollow(this.hero, true, 0.15, 0.15);
+      this.roomLabels.forEach(t => t.setVisible(false));
+      this.items.forEach(x => x.label && x.label.active && x.label.setScale(1));
+      this.tweens.killTweensOf(this.youRing); this.youRing.setVisible(false).setAlpha(1);
+      $('mapbtn').textContent = 'Map'; sayKey = ''; idleMsg();
+    }
+  }
+  update(time) {
+    const h = this.hero;
+    this.shadow.setPosition(h.x, h.y + 18); h.setDepth(h.y + 20);
+    if (this.busy || this.mapMode) { if (h.body.enable && !this.busy) h.setVelocity(0); return; }
+    const k = this.keys;
+    let vx = (k.RIGHT.isDown || k.D.isDown) - (k.LEFT.isDown || k.A.isDown), vy = (k.DOWN.isDown || k.S.isDown) - (k.UP.isDown || k.W.isDown);
+    let sp = vx || vy ? 1 : 0;
+    this.joyG.clear();
+    if (this.joy) {
+      const {x, y, dx, dy} = this.joy, d = Math.hypot(dx, dy), cl = Math.min(d, 44);
+      this.joyG.fillStyle(0x000000, 0.25).fillCircle(x, y, 44).fillStyle(0xffffff, 0.75).fillCircle(x + (d ? dx / d * cl : 0), y + (d ? dy / d * cl : 0), 18);
+      if (d > 6) { vx = dx / d; vy = dy / d; sp = Math.min(1, d / 40); }
+    }
+    const n = Math.hypot(vx, vy) || 1;
+    if (time > this.knock) h.setVelocity(vx / n * 160 * sp, vy / n * 160 * sp);
+    if (vx) h.setFlipX(vx < 0);
+    h.setScale(1, sp ? 1 + Math.sin(time / 70) * 0.04 : 1);
+    // hint about the closest obstacle
+    if (time > this.hintT) {
+      this.hintT = time + 250;
+      let best = null, bd = 130;
+      for (const it of this.items) if (it.spr) { const d = Math.hypot(it.x - h.x, it.y - h.y); if (d < bd) { bd = d; best = it; } }
+      if (best) {
+        const o = best.o, c = check(o);
+        if (c.ok) say(`<b>${o.name}</b>${o.shard ? ` (guards the ${o.shard})` : ''}. <span class="good">You can ${verb(o)}. Walk into it.</span>`, null, 'near-ok-' + o.id);
+        else say(`<b>${o.name}</b>${o.shard ? ` (guards the ${o.shard})` : ''}. ${c.why}`, o.stat ? 'Log a workout' : null, 'near-no-' + o.id);
+      } else if (sayKey.startsWith('near')) idleMsg();
+    }
+  }
+}
+
+let game = null;
+function startGame() {
+  if (!window.Phaser) { say('The game engine didn\'t load. Check your internet connection and reload the page.'); return; }
+  if (!game) {
+    game = new Phaser.Game({type: Phaser.AUTO, parent: 'game', width: 360, height: 440, backgroundColor: '#2f6b2c',
+      physics: {default: 'arcade', arcade: {gravity: {y: 0}}}, scale: {mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY}, scene: [World]});
+  } else {
+    game.scale.refresh();
+    requestAnimationFrame(() => game.scale.refresh());
+    const sc = game.scene.getScene('w');
+    if (sc) { game.scene.resume('w'); sc.scene.restart(); }
+  }
+}
+function storePos() {
+  const sc = game && game.scene.getScene('w');
+  if (sc && sc.hero && !sc.busy) { S.pos = {x: Math.round(sc.hero.x), y: Math.round(sc.hero.y)}; writeLocal(); }
+}
+function pauseGame() { if (game && game.scene.getScene('w')) game.scene.pause('w'); }
+$('mapbtn').onclick = () => { const sc = game && game.scene.getScene('w'); if (sc && sc.sys.isActive()) sc.toggleMap(); };
+addEventListener('pagehide', storePos);
+
+function boot() { decay(); view = ''; show(S.baseline ? 'quest' : 'setup'); }
+boot();
+}
+</script>
+</body>
+</html>
