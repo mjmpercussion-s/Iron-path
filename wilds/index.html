@@ -17,6 +17,7 @@ h1{font-size:34px;letter-spacing:.5px}h2{font-size:32px;margin:4px 0 8px}h3{font
 header{background:var(--red);color:#fff;padding:10px 16px 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header h1{flex:1 0 auto;white-space:nowrap;font-size:30px}
 .chips{display:flex;gap:6px}
+.home{color:#fff;text-decoration:none;font-weight:700;font-size:16px;border:2px solid rgba(255,255,255,.7);border-radius:10px;padding:6px 10px;white-space:nowrap}
 .chip{background:rgba(0,0,0,.25);border-radius:8px;padding:2px 7px;font:600 12px/1.6 Inter,sans-serif;white-space:nowrap}
 main{max-width:620px;margin:0 auto;padding:0 0 16px}
 section{display:none}section.on{display:block}
@@ -73,7 +74,7 @@ textarea{width:100%;min-height:80px;font:13px monospace;border-radius:10px;borde
 </style>
 </head>
 <body>
-<header><h1>Iron Path: Wilds</h1><div class="chips" id="chips"></div></header>
+<header><a class="home" href="../" aria-label="Back to main menu">&#9776; Menu</a><h1>Iron Path: Wilds</h1><div class="chips" id="chips"></div></header>
 <main>
   <section id="v-setup" class="pad">
     <h2>Starting test</h2>
